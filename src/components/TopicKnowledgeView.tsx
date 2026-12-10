@@ -1,0 +1,622 @@
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  BookOpen,
+  Bookmark,
+  CheckCircle2,
+  Code2,
+  Cpu,
+  Eye,
+  EyeOff,
+  FileText,
+  HelpCircle,
+  Lightbulb,
+  Play,
+  Terminal,
+  Trophy
+} from 'lucide-react';
+import type { ConceptLesson, Track, UserProgress } from '../types/curriculum';
+import {
+  resolveAssessments,
+  resolveExamples,
+  resolveExercises,
+  resolveTopicExplanation,
+  resolveTopicIntroduction
+} from '../utils/lessonHelpers';
+import { DsaVisualizer } from './DsaVisualizer';
+
+export type KnowledgeTab = 'learn' | 'examples' | 'exercises' | 'quiz' | 'notes';
+
+interface TopicKnowledgeViewProps {
+  track: Track;
+  lesson: ConceptLesson;
+  allLessonsInTrack: ConceptLesson[];
+  progress: UserProgress;
+  onLoadCodeInEditor: (code: string, mode?: 'ghost' | 'free') => void;
+  onSelectLesson: (lessonId: string) => void;
+  onToggleCompleted: (lessonId: string) => void;
+  onToggleBookmark: (lessonId: string) => void;
+  onSaveNote: (lessonId: string, note: string) => void;
+  onSaveQuizScore: (lessonId: string, score: number, total: number) => void;
+}
+
+export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
+  track,
+  lesson,
+  allLessonsInTrack,
+  progress,
+  onLoadCodeInEditor,
+  onSelectLesson,
+  onToggleCompleted,
+  onToggleBookmark,
+  onSaveNote,
+  onSaveQuizScore
+}) => {
+  const [tab, setTab] = useState<KnowledgeTab>('learn');
+  const [revealedHints, setRevealedHints] = useState<Record<string, boolean>>({});
+  const [revealedSolutions, setRevealedSolutions] = useState<Record<string, boolean>>({});
+  const [revealedPredictions, setRevealedPredictions] = useState<Record<string, boolean>>({});
+  const [revealedErrors, setRevealedErrors] = useState<Record<string, boolean>>({});
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
+
+  const intro = resolveTopicIntroduction(lesson, track.shortName);
+  const explanation = resolveTopicExplanation(lesson);
+  const examples = resolveExamples(lesson);
+  const exercises = resolveExercises(lesson);
+  const assessments = resolveAssessments(lesson);
+
+  const isCompleted = Boolean(
+    progress.completedLessons[lesson.id] || (progress.repsByLesson[lesson.id] || 0) >= 3
+  );
+  const isBookmarked = Boolean(progress.bookmarks[lesson.id]);
+  const noteValue = progress.notesByLesson[lesson.id] || '';
+  const savedQuiz = progress.quizScoresByLesson[lesson.id];
+
+  const handleSelectMcq = (mcqId: string, optIdx: number) => {
+    const next = { ...selectedAnswers, [mcqId]: optIdx };
+    setSelectedAnswers(next);
+    if (assessments?.mcqs && assessments.mcqs.length > 0) {
+      const answeredCount = assessments.mcqs.filter((q) => next[q.id] !== undefined).length;
+      if (answeredCount === assessments.mcqs.length) {
+        const correctCount = assessments.mcqs.filter(
+          (q) => next[q.id] === q.correctIndex
+        ).length;
+        onSaveQuizScore(lesson.id, correctCount, assessments.mcqs.length);
+      }
+    }
+  };
+
+  const relatedLessons = allLessonsInTrack.filter(
+    (l) => l.id !== lesson.id && (lesson.relatedTopicIds?.includes(l.id) || Math.abs(l.stepNumber - lesson.stepNumber) <= 2)
+  ).slice(0, 4);
+
+  return (
+    <div className="space-y-4">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        {/* Header Metadata + Bookmark & Complete Controls */}
+        <div className="border-b border-slate-100 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700">
+                Step {lesson.stepNumber}
+              </span>
+              {lesson.chapterTitle && (
+                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                  {lesson.chapterTitle}
+                </span>
+              )}
+              <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                {lesson.difficulty} &bull; ~{lesson.estimatedMinutes}m
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => onToggleBookmark(lesson.id)}
+                title="Bookmark topic"
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                  isBookmarked
+                    ? 'border-amber-200 bg-amber-50 text-amber-700'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Bookmark className={`h-3.5 w-3.5 ${isBookmarked ? 'fill-amber-500 text-amber-500' : ''}`} />
+                {isBookmarked ? 'Saved' : 'Save'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleCompleted(lesson.id)}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                  isCompleted
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-sky-50 hover:text-sky-700'
+                }`}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {isCompleted ? 'Completed' : 'Mark Complete'}
+              </button>
+            </div>
+          </div>
+
+          <h1 className="mt-3 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+            {lesson.title}
+          </h1>
+          <p className="mt-1 text-sm font-medium text-sky-700">{lesson.shortSummary}</p>
+
+          {lesson.subtopics && lesson.subtopics.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {lesson.subtopics.map((sub) => (
+                <span
+                  key={sub}
+                  className="rounded-md border border-slate-200/80 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600"
+                >
+                  {sub}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {lesson.complexity && (
+            <div className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-sky-100 bg-sky-50/70 px-2.5 py-1 font-mono text-[11px] font-medium text-sky-800">
+              <Cpu className="h-3.5 w-3.5 text-sky-600" />
+              Time: {lesson.complexity.time} &bull; Space: {lesson.complexity.space}
+            </div>
+          )}
+        </div>
+
+        {/* Sub-Tabs */}
+        <div className="flex flex-wrap gap-1 border-b border-slate-200 bg-slate-50/80 px-3 py-2">
+          {[
+            { id: 'learn' as const, label: 'Learn', icon: BookOpen },
+            { id: 'examples' as const, label: `Examples (${examples.length})`, icon: Code2 },
+            { id: 'exercises' as const, label: `Exercises (${exercises.length})`, icon: Terminal },
+            {
+              id: 'quiz' as const,
+              label: assessments ? `Quiz (${assessments.mcqs.length})` : 'Quiz & Prep',
+              icon: HelpCircle
+            },
+            { id: 'notes' as const, label: 'Notes & Links', icon: FileText }
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  active
+                    ? 'bg-white text-sky-700 shadow-2xs border border-sky-200'
+                    : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* TAB 1: LEARN */}
+        {tab === 'learn' && (
+          <div className="space-y-4 p-5 text-sm leading-relaxed text-slate-600">
+            <div className="grid gap-3 rounded-xl border border-sky-100 bg-sky-50/40 p-4 text-xs">
+              <div>
+                <span className="font-bold text-slate-900">What is it? </span>
+                {intro.whatIsIt}
+              </div>
+              <div>
+                <span className="font-bold text-slate-900">Why it matters: </span>
+                {intro.whyImportant}
+              </div>
+              <div>
+                <span className="font-bold text-slate-900">Where used: </span>
+                {intro.whereUsed}
+              </div>
+              <div>
+                <span className="font-bold text-slate-900">Prerequisites: </span>
+                {intro.prerequisites.join(' • ')}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Explanation &amp; Mechanics
+              </div>
+              <p className="font-medium text-slate-800">{explanation.simpleDefinition}</p>
+              {explanation.detailedExplanation.map((p, idx) => (
+                <p key={idx}>{p}</p>
+              ))}
+              <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                <span className="font-bold text-slate-900">How it works: </span>
+                {explanation.howItWorks}
+              </p>
+            </div>
+
+            <div>
+              <div className="mb-1.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+                Syntax Reference
+              </div>
+              <pre className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-900 p-3.5 font-mono text-xs leading-relaxed text-sky-100">
+                {explanation.syntax}
+              </pre>
+            </div>
+
+            <div className="rounded-xl border border-sky-100 bg-sky-50/50 p-4">
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-800">
+                <Lightbulb className="h-3.5 w-3.5" />
+                Important Rules &amp; Key Takeaways
+              </div>
+              <ul className="mt-2 space-y-1.5">
+                {explanation.importantRules.map((rule) => (
+                  <li key={rule} className="flex items-start gap-2 text-xs text-slate-700">
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600" />
+                    <span>{rule}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {explanation.terminology.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Terminology
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {explanation.terminology.map((t) => (
+                    <div key={t.term} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
+                      <div className="font-bold text-slate-900">{t.term}</div>
+                      <div className="mt-0.5 text-slate-600">{t.definition}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: EXAMPLES */}
+        {tab === 'examples' && (
+          <div className="space-y-4 p-5">
+            {examples.map((ex) => (
+              <div key={ex.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="rounded-md bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+                      {ex.level}
+                    </span>
+                    <h3 className="mt-1 text-sm font-bold text-slate-900">{ex.title}</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onLoadCodeInEditor(ex.code, 'free')}
+                    className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-700 cursor-pointer"
+                  >
+                    <Play className="h-3 w-3 fill-white" />
+                    Load in Editor
+                  </button>
+                </div>
+
+                <pre className="overflow-x-auto rounded-lg border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800">
+                  {ex.code}
+                </pre>
+
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2 font-mono text-xs text-emerald-900">
+                  <span className="font-sans text-[10px] font-bold uppercase text-emerald-700 block">
+                    Expected Output
+                  </span>
+                  {ex.expectedOutput}
+                </div>
+
+                {ex.lineByLine.length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-bold text-slate-700">Line-by-Line:</div>
+                    {ex.lineByLine.map((lbl, idx) => (
+                      <div key={idx} className="text-xs text-slate-600">
+                        <code className="rounded bg-white px-1.5 py-0.5 text-[11px] text-sky-800 border border-slate-200">
+                          {lbl.line}
+                        </code>{' '}
+                        &mdash; {lbl.explanation}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* TAB 3: EXERCISES */}
+        {tab === 'exercises' && (
+          <div className="space-y-4 p-5">
+            {exercises.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-600">
+                Practice the reference code on the right workspace in Ghost-Code or Free-Code Recall mode, or modify inputs and click Run Code to test your own variations!
+              </div>
+            ) : (
+              exercises.map((ex) => {
+                const showHint = Boolean(revealedHints[ex.id]);
+                const showSol = Boolean(revealedSolutions[ex.id]);
+                return (
+                  <div key={ex.id} className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="rounded-md bg-sky-50 border border-sky-200 px-2 py-0.5 text-[10px] font-bold text-sky-700">
+                          {ex.difficulty}
+                        </span>
+                        <h3 className="mt-1 text-sm font-bold text-slate-900">{ex.title}</h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onLoadCodeInEditor(ex.starterCode, 'free')}
+                        className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-700 cursor-pointer"
+                      >
+                        <Play className="h-3 w-3 fill-white" />
+                        Solve in Editor
+                      </button>
+                    </div>
+
+                    <p className="text-xs leading-relaxed text-slate-700">{ex.question}</p>
+
+                    <ul className="space-y-1 text-xs text-slate-600">
+                      {ex.requirements.map((r) => (
+                        <li key={r}>&bull; {r}</li>
+                      ))}
+                    </ul>
+
+                    {ex.testCases.length > 0 && (
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
+                        <div className="font-bold text-slate-700 mb-1">Sample Test Case:</div>
+                        <div className="font-mono text-[11px] text-slate-600">
+                          Output: {ex.testCases[0].expectedOutput}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRevealedHints((prev) => ({ ...prev, [ex.id]: !prev[ex.id] }))
+                        }
+                        className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800 cursor-pointer"
+                      >
+                        {showHint ? 'Hide Hint' : 'Show Hint'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRevealedSolutions((prev) => ({ ...prev, [ex.id]: !prev[ex.id] }))
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                      >
+                        {showSol ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                        {showSol ? 'Hide Solution' : 'Reveal Solution'}
+                      </button>
+                    </div>
+
+                    {showHint && (
+                      <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs text-amber-900">
+                        Hint: {ex.hint}
+                      </div>
+                    )}
+
+                    {showSol && (
+                      <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-3">
+                        <pre className="overflow-x-auto font-mono text-xs text-slate-800">
+                          {ex.solutionCode}
+                        </pre>
+                        <div className="text-xs text-emerald-900">{ex.solutionExplanation}</div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: QUIZ & INTERVIEW */}
+        {tab === 'quiz' && (
+          <div className="space-y-5 p-5">
+            {!assessments ? (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-600">
+                Use the right-hand Free-Code Recall workspace to test your mastery from memory, or add custom MCQs via Admin Studio.
+              </div>
+            ) : (
+              <>
+                {savedQuiz && (
+                  <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800">
+                    <Trophy className="h-4 w-4 text-emerald-600" />
+                    Saved Quiz Score: {savedQuiz.score} / {savedQuiz.total}
+                  </div>
+                )}
+
+                {/* MCQs */}
+                <div className="space-y-3">
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Multiple Choice Questions ({assessments.mcqs.length})
+                  </div>
+                  {assessments.mcqs.map((q, qIdx) => {
+                    const picked = selectedAnswers[q.id];
+                    const hasPicked = picked !== undefined;
+                    return (
+                      <div key={q.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">
+                        <div className="text-xs font-bold text-slate-900">
+                          {qIdx + 1}. {q.question}
+                        </div>
+                        <div className="space-y-1.5">
+                          {q.options.map((opt, optIdx) => {
+                            const isSelected = picked === optIdx;
+                            const isCorrect = q.correctIndex === optIdx;
+                            let style = 'border-slate-200 bg-white text-slate-700 hover:border-sky-300';
+                            if (hasPicked) {
+                              if (isCorrect) style = 'border-emerald-300 bg-emerald-50 text-emerald-900 font-semibold';
+                              else if (isSelected) style = 'border-rose-300 bg-rose-50 text-rose-800';
+                            }
+                            return (
+                              <button
+                                key={optIdx}
+                                type="button"
+                                onClick={() => handleSelectMcq(q.id, optIdx)}
+                                className={`w-full rounded-lg border px-3 py-2 text-left text-xs transition cursor-pointer ${style}`}
+                              >
+                                {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {hasPicked && (
+                          <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-[11px] text-slate-600">
+                            {q.explanation}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Output Prediction */}
+                {assessments.outputPredictions.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Output Prediction ({assessments.outputPredictions.length})
+                    </div>
+                    {assessments.outputPredictions.map((op) => {
+                      const shown = Boolean(revealedPredictions[op.id]);
+                      return (
+                        <div key={op.id} className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2">
+                          <pre className="overflow-x-auto rounded-lg bg-slate-900 p-2.5 font-mono text-xs text-sky-100">
+                            {op.code}
+                          </pre>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedPredictions((p) => ({ ...p, [op.id]: !p[op.id] }))
+                            }
+                            className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700 cursor-pointer"
+                          >
+                            {shown ? 'Hide Answer' : 'Predict & Reveal Output'}
+                          </button>
+                          {shown && (
+                            <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5 text-xs">
+                              <div className="font-mono font-bold text-emerald-900">{op.expectedOutput}</div>
+                              <div className="mt-1 text-slate-600">{op.explanation}</div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Find the Error */}
+                {assessments.findErrors.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Find the Bug ({assessments.findErrors.length})
+                    </div>
+                    {assessments.findErrors.map((fe) => {
+                      const shown = Boolean(revealedErrors[fe.id]);
+                      return (
+                        <div key={fe.id} className="rounded-xl border border-rose-200/70 bg-rose-50/20 p-3.5 space-y-2">
+                          <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-700">
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            Spot &amp; Fix the Error
+                          </div>
+                          <pre className="overflow-x-auto rounded-lg border border-rose-200 bg-white p-2.5 font-mono text-xs text-rose-900">
+                            {fe.buggyCode}
+                          </pre>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedErrors((p) => ({ ...p, [fe.id]: !p[fe.id] }))
+                            }
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                          >
+                            {shown ? 'Hide Fix' : 'Reveal Bug & Fix'}
+                          </button>
+                          {shown && (
+                            <div className="space-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/50 p-2.5 text-xs">
+                              <div className="font-semibold text-slate-800">{fe.errorDescription}</div>
+                              <pre className="overflow-x-auto font-mono text-[11px] text-emerald-900">
+                                {fe.fixedCode}
+                              </pre>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Interview Questions */}
+                {assessments.interviewQuestions.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Interview Questions
+                    </div>
+                    {assessments.interviewQuestions.map((iq, idx) => (
+                      <div key={idx} className="rounded-xl border border-sky-100 bg-sky-50/50 p-3.5 text-xs space-y-1">
+                        <div className="font-bold text-slate-900">{iq.question}</div>
+                        <div className="text-slate-600">{iq.answer}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* TAB 5: NOTES & RELATED */}
+        {tab === 'notes' && (
+          <div className="space-y-4 p-5">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Personal Study Notes for {lesson.title} (Auto-saved locally)
+              </label>
+              <textarea
+                rows={6}
+                value={noteValue}
+                onChange={(e) => onSaveNote(lesson.id, e.target.value)}
+                placeholder="Write key syntax reminders, edge cases, or interview notes here..."
+                className="w-full rounded-xl border border-slate-200 p-3 text-xs text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
+              />
+            </div>
+
+            {relatedLessons.length > 0 && (
+              <div>
+                <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Related &amp; Recommended Next Topics
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {relatedLessons.map((rel) => (
+                    <button
+                      key={rel.id}
+                      type="button"
+                      onClick={() => onSelectLesson(rel.id)}
+                      className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition hover:border-sky-300 hover:bg-sky-50/50 cursor-pointer"
+                    >
+                      <div className="text-[11px] font-bold text-sky-700">Step {rel.stepNumber}</div>
+                      <div className="text-xs font-bold text-slate-900">{rel.title}</div>
+                      <div className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                        {rel.shortSummary}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Live DSA Visualizer always stays visible under Learn/Examples when applicable */}
+      {lesson.visualizer && lesson.visualizer !== 'none' && (
+        <DsaVisualizer type={lesson.visualizer} />
+      )}
+    </div>
+  );
+};
