@@ -17,10 +17,17 @@ import {
 } from 'lucide-react';
 import {
   auditCurriculum,
+  computeCoverageSummary,
   validateBulkCurriculumJson,
   type AdminCurriculumState
 } from '../services/curriculumStore';
-import type { ConceptLesson, CurriculumModule, Track, TrackCategory } from '../types/curriculum';
+import type {
+  ConceptLesson,
+  CurriculumModule,
+  DifficultyLevel,
+  Track,
+  TrackCategory
+} from '../types/curriculum';
 import { LanguageLogo } from './LanguageLogo';
 
 interface AdminPanelProps {
@@ -41,6 +48,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onPreviewLesson
 }) => {
   const [tab, setTab] = useState<AdminTab>('audit');
+  const [auditPage, setAuditPage] = useState(1);
+  const PAGE_SIZE = 15;
   const [selectedTrackId, setSelectedTrackId] = useState<string>(
     allTracksIncludingDrafts[0]?.id || 'python'
   );
@@ -63,7 +72,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [lessonChapter, setLessonChapter] = useState('');
   const [lessonSubtopics, setLessonSubtopics] = useState('');
   const [lessonSummary, setLessonSummary] = useState('');
-  const [lessonDifficulty, setLessonDifficulty] = useState<'Beginner' | 'Intermediate' | 'Advanced'>('Beginner');
+  const [lessonDifficulty, setLessonDifficulty] = useState<DifficultyLevel>('Beginner');
   const [lessonLangLabel, setLessonLangLabel] = useState('JavaScript');
   const [lessonCode, setLessonCode] = useState('');
   const [lessonExpected, setLessonExpected] = useState('');
@@ -79,6 +88,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const auditRows = useMemo(
     () => auditCurriculum(allTracksIncludingDrafts),
     [allTracksIncludingDrafts]
+  );
+
+  const coverageSummary = useMemo(
+    () => computeCoverageSummary(allTracksIncludingDrafts),
+    [allTracksIncludingDrafts]
+  );
+
+  const totalAuditPages = Math.max(1, Math.ceil(auditRows.length / PAGE_SIZE));
+  const pagedAuditRows = useMemo(
+    () => auditRows.slice((auditPage - 1) * PAGE_SIZE, auditPage * PAGE_SIZE),
+    [auditRows, auditPage]
   );
 
   const selectedTrack = useMemo(
@@ -442,68 +462,115 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
       {/* TAB 1: COVERAGE AUDIT */}
       {tab === 'audit' && (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                  <th className="px-4 py-3 font-bold">Language / Subject</th>
-                  <th className="px-4 py-3 font-bold">Category</th>
-                  <th className="px-4 py-3 font-bold">Modules</th>
-                  <th className="px-4 py-3 font-bold">Topics</th>
-                  <th className="px-4 py-3 font-bold">Rich Intro</th>
-                  <th className="px-4 py-3 font-bold">3+ Examples</th>
-                  <th className="px-4 py-3 font-bold">Exercises</th>
-                  <th className="px-4 py-3 font-bold">Quizzes</th>
-                  <th className="px-4 py-3 font-bold">Status</th>
-                  <th className="px-4 py-3 font-bold">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {auditRows.map((row) => (
-                  <tr key={row.trackId} className="border-b border-slate-100 hover:bg-sky-50/30">
-                    <td className="px-4 py-2.5 font-semibold text-slate-900 flex items-center gap-2">
-                      <LanguageLogo trackId={row.trackId} className="h-6 w-6 p-1" />
-                      {row.name}
-                    </td>
-                    <td className="px-4 py-2.5 uppercase text-[10px] font-bold text-slate-500">
-                      {row.category}
-                    </td>
-                    <td className="px-4 py-2.5">{row.moduleCount}</td>
-                    <td className="px-4 py-2.5 font-semibold">{row.topicCount}</td>
-                    <td className="px-4 py-2.5">{row.withRichIntro}/{row.topicCount}</td>
-                    <td className="px-4 py-2.5">{row.withExamples}/{row.topicCount}</td>
-                    <td className="px-4 py-2.5">{row.withExercises}/{row.topicCount}</td>
-                    <td className="px-4 py-2.5">{row.withAssessments}/{row.topicCount}</td>
-                    <td className="px-4 py-2.5">
-                      <span
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
-                          row.status === 'Complete'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : row.status === 'Partial'
-                            ? 'bg-sky-50 text-sky-700 border border-sky-200'
-                            : 'bg-rose-50 text-rose-700 border border-rose-200'
-                        }`}
-                      >
-                        {row.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedTrackId(row.trackId);
-                          setTab('manage');
-                        }}
-                        className="text-sky-600 font-semibold hover:underline cursor-pointer"
-                      >
-                        Manage
-                      </button>
-                    </td>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+            {[
+              { label: 'Courses', val: coverageSummary.totalTracks },
+              { label: 'Modules', val: coverageSummary.totalModules },
+              { label: 'Topics', val: coverageSummary.totalTopics },
+              { label: 'Examples', val: coverageSummary.totalExamples },
+              { label: 'Programs', val: coverageSummary.totalPracticePrograms },
+              { label: 'Exercises', val: coverageSummary.totalExercises },
+              { label: 'MCQs', val: coverageSummary.totalMcqs },
+              { label: 'Projects', val: coverageSummary.totalProjects }
+            ].map((stat) => (
+              <div key={stat.label} className="rounded-xl border border-slate-200 bg-white p-3 text-center">
+                <div className="text-lg font-extrabold text-sky-700">{stat.val}</div>
+                <div className="text-[11px] font-semibold text-slate-500">{stat.label}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                    <th className="px-4 py-3 font-bold">Language / Subject</th>
+                    <th className="px-4 py-3 font-bold">Category</th>
+                    <th className="px-4 py-3 font-bold">Modules</th>
+                    <th className="px-4 py-3 font-bold">Topics</th>
+                    <th className="px-4 py-3 font-bold">Rich Intro</th>
+                    <th className="px-4 py-3 font-bold">Programs</th>
+                    <th className="px-4 py-3 font-bold">Exercises</th>
+                    <th className="px-4 py-3 font-bold">MCQs</th>
+                    <th className="px-4 py-3 font-bold">Projects</th>
+                    <th className="px-4 py-3 font-bold">Status</th>
+                    <th className="px-4 py-3 font-bold">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {pagedAuditRows.map((row) => (
+                    <tr key={row.trackId} className="border-b border-slate-100 hover:bg-sky-50/30">
+                      <td className="px-4 py-2.5 font-semibold text-slate-900 flex items-center gap-2">
+                        <LanguageLogo trackId={row.trackId} className="h-6 w-6 p-1" />
+                        {row.name}
+                      </td>
+                      <td className="px-4 py-2.5 uppercase text-[10px] font-bold text-slate-500">
+                        {row.category}
+                      </td>
+                      <td className="px-4 py-2.5">{row.moduleCount}</td>
+                      <td className="px-4 py-2.5 font-semibold">{row.topicCount}</td>
+                      <td className="px-4 py-2.5">{row.withRichIntro}/{row.topicCount}</td>
+                      <td className="px-4 py-2.5">{row.withPrograms}/{row.topicCount}</td>
+                      <td className="px-4 py-2.5">{row.withExercises}/{row.topicCount}</td>
+                      <td className="px-4 py-2.5">{row.mcqCount}</td>
+                      <td className="px-4 py-2.5">{row.projectCount}</td>
+                      <td className="px-4 py-2.5">
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                            row.status === 'Complete'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : row.status === 'Partial'
+                              ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                              : 'bg-rose-50 text-rose-700 border border-rose-200'
+                          }`}
+                        >
+                          {row.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedTrackId(row.trackId);
+                            setTab('manage');
+                          }}
+                          className="text-sky-600 font-semibold hover:underline cursor-pointer"
+                        >
+                          Manage
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
+              <span>
+                Page {auditPage} of {totalAuditPages} ({auditRows.length} total tracks &bull;{' '}
+                {coverageSummary.completeTracks} complete, {coverageSummary.partialTracks} partial)
+              </span>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  disabled={auditPage <= 1}
+                  onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1 font-semibold disabled:opacity-40 cursor-pointer"
+                >
+                  Prev
+                </button>
+                <button
+                  type="button"
+                  disabled={auditPage >= totalAuditPages}
+                  onClick={() => setAuditPage((p) => Math.min(totalAuditPages, p + 1))}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1 font-semibold disabled:opacity-40 cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -717,14 +784,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">Difficulty</label>
                 <select
                   value={lessonDifficulty}
-                  onChange={(e) =>
-                    setLessonDifficulty(e.target.value as 'Beginner' | 'Intermediate' | 'Advanced')
-                  }
+                  onChange={(e) => setLessonDifficulty(e.target.value as DifficultyLevel)}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
                 >
-                  <option value="Beginner">Beginner</option>
-                  <option value="Intermediate">Intermediate</option>
-                  <option value="Advanced">Advanced</option>
+                  <option value="Beginner">Level 1: Beginner</option>
+                  <option value="Elementary">Level 2: Elementary</option>
+                  <option value="Intermediate">Level 3: Intermediate</option>
+                  <option value="Advanced">Level 4: Advanced</option>
+                  <option value="Expert">Level 5: Expert</option>
                 </select>
               </div>
             </div>

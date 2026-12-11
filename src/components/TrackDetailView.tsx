@@ -7,8 +7,10 @@ import {
   CheckCircle2,
   Clock,
   Cpu,
+  FolderGit2,
   HelpCircle,
-  Play
+  Play,
+  RotateCcw
 } from 'lucide-react';
 import { getAllLessonsInTrack } from '../data/tracks';
 import type { McqItem, Track, UserProgress } from '../types/curriculum';
@@ -19,22 +21,29 @@ interface TrackDetailViewProps {
   progress: UserProgress;
   onBack: () => void;
   onSelectLesson: (lessonId: string) => void;
+  onResolveWrongAnswer?: (questionId: string) => void;
 }
 
 const DIFFICULTY_STYLES: Record<string, string> = {
   Beginner: 'bg-sky-50 text-sky-700 border-sky-200',
+  Elementary: 'bg-cyan-50 text-cyan-700 border-cyan-200',
   Intermediate: 'bg-slate-100 text-slate-700 border-slate-200',
-  Advanced: 'bg-slate-800 text-white border-slate-800'
+  Advanced: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  Expert: 'bg-slate-900 text-white border-slate-900'
 };
 
 export const TrackDetailView: React.FC<TrackDetailViewProps> = ({
   track,
   progress,
   onBack,
-  onSelectLesson
+  onSelectLesson,
+  onResolveWrongAnswer
 }) => {
   const [bookmarksOnly, setBookmarksOnly] = useState(false);
   const [selectedTestAnswers, setSelectedTestAnswers] = useState<Record<string, number>>({});
+  const wrongAnswersForTrack = Object.values(progress.wrongAnswers || {}).filter(
+    (w) => w.trackId === track.id
+  );
 
   const allLessons = getAllLessonsInTrack(track);
   const completedCount = allLessons.filter(
@@ -314,6 +323,78 @@ export const TrackDetailView: React.FC<TrackDetailViewProps> = ({
 
         {track.finalAssessment && track.finalAssessment.length > 0 &&
           renderAssessmentBlock(`${track.shortName} — Final Course Assessment`, track.finalAssessment)}
+
+        {/* Course Projects */}
+        {track.projects && track.projects.length > 0 && (
+          <section className="space-y-3 pt-2">
+            <div className="flex items-center gap-2 text-lg font-bold text-slate-900">
+              <FolderGit2 className="h-5 w-5 text-sky-600" />
+              Real-World Projects ({track.projects.length})
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              {track.projects.map((proj) => (
+                <div key={proj.id} className="rounded-2xl border border-sky-200 bg-white p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700">
+                      {proj.difficulty} Project
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {proj.languageLabel}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-slate-900">{proj.title}</h3>
+                  <p className="text-xs leading-relaxed text-slate-600">{proj.overview}</p>
+                  <div className="space-y-1 text-xs text-slate-700">
+                    <div className="font-bold text-slate-800">Steps:</div>
+                    {proj.steps.map((s, idx) => (
+                      <div key={idx}>
+                        {idx + 1}. {s}
+                      </div>
+                    ))}
+                  </div>
+                  <pre className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-900 p-3 font-mono text-[11px] text-sky-100">
+                    {proj.sourceCode}
+                  </pre>
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2 font-mono text-[11px] text-emerald-900">
+                    Expected: {proj.expectedResult}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    Extensions: {proj.extensions.join(' • ')}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Wrong-Answer Review Section */}
+        {wrongAnswersForTrack.length > 0 && (
+          <section className="rounded-2xl border border-amber-200 bg-amber-50/40 p-5 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-amber-900">
+              <RotateCcw className="h-4 w-4 text-amber-700" />
+              Review Incorrect Answers ({wrongAnswersForTrack.length})
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {wrongAnswersForTrack.map((item) => (
+                <div key={item.questionId} className="rounded-xl border border-amber-200 bg-white p-3.5 text-xs space-y-1.5">
+                  <div className="font-bold text-slate-900">{item.question}</div>
+                  <div className="text-rose-700">Your answer: {item.selectedOption}</div>
+                  <div className="font-semibold text-emerald-700">Correct: {item.correctOption}</div>
+                  <div className="text-slate-600">{item.explanation}</div>
+                  {onResolveWrongAnswer && (
+                    <button
+                      type="button"
+                      onClick={() => onResolveWrongAnswer(item.questionId)}
+                      className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer"
+                    >
+                      Mark Reviewed
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </motion.div>
   );

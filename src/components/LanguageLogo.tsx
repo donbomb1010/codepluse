@@ -21,26 +21,36 @@ import rLogo from 'devicon/icons/r/r-original.svg';
 import scalaLogo from 'devicon/icons/scala/scala-original.svg';
 import perlLogo from 'devicon/icons/perl/perl-original.svg';
 import luaLogo from 'devicon/icons/lua/lua-original.svg';
+import matlabLogo from 'devicon/icons/matlab/matlab-original.svg';
+import juliaLogo from 'devicon/icons/julia/julia-original.svg';
+import objcLogo from 'devicon/icons/objectivec/objectivec-plain.svg';
+import wasmLogo from 'devicon/icons/wasm/wasm-original.svg';
+import embeddedcLogo from 'devicon/icons/embeddedc/embeddedc-original.svg';
 import html5Logo from 'devicon/icons/html5/html5-original.svg';
 import css3Logo from 'devicon/icons/css3/css3-original.svg';
 import reactLogo from 'devicon/icons/react/react-original.svg';
 import nextjsLogo from 'devicon/icons/nextjs/nextjs-original.svg';
 import angularLogo from 'devicon/icons/angular/angular-original.svg';
 import vueLogo from 'devicon/icons/vuejs/vuejs-original.svg';
+import svelteLogo from 'devicon/icons/svelte/svelte-original.svg';
+import sassLogo from 'devicon/icons/sass/sass-original.svg';
 import nodejsLogo from 'devicon/icons/nodejs/nodejs-original.svg';
 import expressLogo from 'devicon/icons/express/express-original.svg';
 import tailwindLogo from 'devicon/icons/tailwindcss/tailwindcss-original.svg';
 import bootstrapLogo from 'devicon/icons/bootstrap/bootstrap-original.svg';
 import androidLogo from 'devicon/icons/android/android-original.svg';
 import composeLogo from 'devicon/icons/jetpackcompose/jetpackcompose-original.svg';
+import appleLogo from 'devicon/icons/apple/apple-original.svg';
 import sqlLogo from 'devicon/icons/postgresql/postgresql-original.svg';
 import mysqlLogo from 'devicon/icons/mysql/mysql-original.svg';
 import mongoLogo from 'devicon/icons/mongodb/mongodb-original.svg';
 import sqliteLogo from 'devicon/icons/sqlite/sqlite-original.svg';
 import firebaseLogo from 'devicon/icons/firebase/firebase-original.svg';
 import redisLogo from 'devicon/icons/redis/redis-original.svg';
+import oracleLogo from 'devicon/icons/oracle/oracle-original.svg';
 import bashLogo from 'devicon/icons/bash/bash-original.svg';
 import linuxLogo from 'devicon/icons/linux/linux-original.svg';
+import debianLogo from 'devicon/icons/debian/debian-original.svg';
 import dockerLogo from 'devicon/icons/docker/docker-original.svg';
 import gitLogo from 'devicon/icons/git/git-original.svg';
 import githubLogo from 'devicon/icons/github/github-original.svg';
@@ -66,14 +76,20 @@ const LOGO_MAP: Record<string, { src: string; alt: string }> = {
   php: { src: phpLogo, alt: 'PHP' },
   ruby: { src: rubyLogo, alt: 'Ruby' },
   dart: { src: dartLogo, alt: 'Dart' },
-  flutter: { src: flutterLogo, alt: 'Flutter & Dart' },
+  flutter: { src: flutterLogo, alt: 'Flutter' },
   r: { src: rLogo, alt: 'R' },
   scala: { src: scalaLogo, alt: 'Scala' },
   perl: { src: perlLogo, alt: 'Perl' },
   lua: { src: luaLogo, alt: 'Lua' },
+  assembly: { src: wasmLogo, alt: 'Assembly' },
+  matlab: { src: matlabLogo, alt: 'MATLAB' },
+  julia: { src: juliaLogo, alt: 'Julia' },
+  'objective-c': { src: objcLogo, alt: 'Objective-C' },
   'react-native': { src: reactLogo, alt: 'React Native' },
   android: { src: androidLogo, alt: 'Android Development' },
   'jetpack-compose': { src: composeLogo, alt: 'Jetpack Compose' },
+  ios: { src: appleLogo, alt: 'iOS Development' },
+  swiftui: { src: swiftLogo, alt: 'SwiftUI' },
   html5: { src: html5Logo, alt: 'HTML5' },
   css3: { src: css3Logo, alt: 'CSS3' },
   'react-web': { src: reactLogo, alt: 'React' },
@@ -81,6 +97,10 @@ const LOGO_MAP: Record<string, { src: string; alt: string }> = {
   nextjs: { src: nextjsLogo, alt: 'Next.js' },
   angular: { src: angularLogo, alt: 'Angular' },
   vuejs: { src: vueLogo, alt: 'Vue.js' },
+  svelte: { src: svelteLogo, alt: 'Svelte' },
+  sass: { src: sassLogo, alt: 'Sass' },
+  'web-apis': { src: jsLogo, alt: 'Web APIs' },
+  'web-accessibility': { src: html5Logo, alt: 'Web Accessibility' },
   nodejs: { src: nodejsLogo, alt: 'Node.js' },
   expressjs: { src: expressLogo, alt: 'Express.js' },
   tailwindcss: { src: tailwindLogo, alt: 'Tailwind CSS' },
@@ -92,15 +112,18 @@ const LOGO_MAP: Record<string, { src: string; alt: string }> = {
   sqlite: { src: sqliteLogo, alt: 'SQLite' },
   firebase: { src: firebaseLogo, alt: 'Firebase' },
   redis: { src: redisLogo, alt: 'Redis' },
+  oracle: { src: oracleLogo, alt: 'Oracle Database' },
   dbms: { src: sqlLogo, alt: 'DBMS' },
   'operating-systems': { src: linuxLogo, alt: 'Operating Systems' },
   'computer-networks': { src: githubLogo, alt: 'Computer Networks' },
   oop: { src: javaLogo, alt: 'Object-Oriented Programming' },
   'software-engineering': { src: gitLogo, alt: 'Software Engineering' },
   'computer-architecture': { src: gccLogo, alt: 'Computer Architecture' },
+  'computer-fundamentals': { src: embeddedcLogo, alt: 'Computer Fundamentals' },
   'system-design': { src: dockerLogo, alt: 'System Design' },
+  cybersecurity: { src: debianLogo, alt: 'Cybersecurity Fundamentals' },
   bash: { src: bashLogo, alt: 'Bash' },
-  linux: { src: linuxLogo, alt: 'Linux Fundamentals' },
+  linux: { src: linuxLogo, alt: 'Linux' },
   docker: { src: dockerLogo, alt: 'Docker' },
   git: { src: gitLogo, alt: 'Git & GitHub' }
 };

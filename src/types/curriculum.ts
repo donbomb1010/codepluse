@@ -8,6 +8,13 @@ export type TrackCategory =
   | 'cs'
   | 'devops';
 
+export type DifficultyLevel =
+  | 'Beginner'
+  | 'Elementary'
+  | 'Intermediate'
+  | 'Advanced'
+  | 'Expert';
+
 export type VisualizerType =
   | 'bubble-sort'
   | 'selection-sort'
@@ -47,19 +54,37 @@ export interface TopicExplanation {
   simpleDefinition: string;
   detailedExplanation: string[];
   howItWorks: string;
+  howItWorksInternally?: string;
   importantRules: string[];
+  commonMistakes?: string[];
+  advantages?: string[];
+  limitations?: string[];
   syntax: string;
+  syntaxBreakdown?: { token: string; meaning: string }[];
+  versionNotes?: string;
   terminology: { term: string; definition: string }[];
 }
 
 export interface CodeExampleItem {
   id: string;
-  level: 'Basic' | 'Intermediate' | 'Real-World';
+  level: 'Basic' | 'Intermediate' | 'Advanced' | 'Real-World' | 'Common Mistake' | 'Corrected';
   title: string;
+  problem?: string;
   code: string;
   expectedOutput: string;
   lineByLine: { line: string; explanation: string }[];
   observations: string[];
+  complexity?: string;
+}
+
+export interface PracticeProgramItem {
+  id: string;
+  difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+  title: string;
+  problem: string;
+  code: string;
+  expectedOutput: string;
+  explanation: string;
 }
 
 export interface CodingExerciseItem {
@@ -68,6 +93,7 @@ export interface CodingExerciseItem {
   title: string;
   question: string;
   requirements: string[];
+  constraints?: string;
   inputFormat: string;
   outputFormat: string;
   starterCode: string;
@@ -83,6 +109,32 @@ export interface McqItem {
   options: string[];
   correctIndex: number;
   explanation: string;
+  difficulty?: DifficultyLevel;
+}
+
+export interface MultiSelectMcqItem {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndices: number[];
+  explanation: string;
+  difficulty?: DifficultyLevel;
+}
+
+export interface FillBlankItem {
+  id: string;
+  promptWithBlank: string;
+  answer: string;
+  explanation: string;
+  difficulty?: DifficultyLevel;
+}
+
+export interface TrueFalseItem {
+  id: string;
+  statement: string;
+  isTrue: boolean;
+  explanation: string;
+  difficulty?: DifficultyLevel;
 }
 
 export interface OutputPredictionItem {
@@ -90,6 +142,7 @@ export interface OutputPredictionItem {
   code: string;
   expectedOutput: string;
   explanation: string;
+  difficulty?: DifficultyLevel;
 }
 
 export interface FindErrorItem {
@@ -97,26 +150,51 @@ export interface FindErrorItem {
   buggyCode: string;
   errorDescription: string;
   fixedCode: string;
+  difficulty?: DifficultyLevel;
 }
 
 export interface TopicAssessments {
   mcqs: McqItem[];
   outputPredictions: OutputPredictionItem[];
   findErrors: FindErrorItem[];
+  fillInBlanks?: FillBlankItem[];
+  trueFalse?: TrueFalseItem[];
+  multiSelectMcqs?: MultiSelectMcqItem[];
   shortAnswers: { question: string; sampleAnswer: string }[];
+  longAnswers?: { question: string; keyPoints: string[]; sampleAnswer: string }[];
   interviewQuestions: { question: string; answer: string }[];
+}
+
+export interface ProjectItem {
+  id: string;
+  title: string;
+  difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+  overview: string;
+  objectives: string[];
+  requiredConcepts: string[];
+  steps: string[];
+  sourceCode: string;
+  expectedResult: string;
+  explanation: string;
+  extensions: string[];
+  languageLabel: string;
 }
 
 export interface ConceptLesson {
   id: string;
+  slug?: string;
   stepNumber: number;
+  order?: number;
   title: string;
   chapterTitle?: string;
   subtopics?: string[];
   shortSummary: string;
-  difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+  difficulty: DifficultyLevel;
+  levelNumber?: 1 | 2 | 3 | 4 | 5;
   estimatedMinutes: number;
   published?: boolean;
+  version?: string;
+  createdAt?: string;
   updatedAt?: string;
   detailedExplanation: string[];
   keyTakeaways: string[];
@@ -139,12 +217,15 @@ export interface ConceptLesson {
   intro?: TopicIntroduction;
   explanation?: TopicExplanation;
   examples?: CodeExampleItem[];
+  practicePrograms?: PracticeProgramItem[];
   exercises?: CodingExerciseItem[];
   assessments?: TopicAssessments;
 }
 
 export interface CurriculumModule {
   id: string;
+  slug?: string;
+  order?: number;
   title: string;
   description: string;
   chapterTest?: McqItem[];
@@ -153,6 +234,11 @@ export interface CurriculumModule {
 
 export interface Track {
   id: string;
+  slug?: string;
+  order?: number;
+  version?: string;
+  createdAt?: string;
+  updatedAt?: string;
   name: string;
   shortName: string;
   courseTitle?: string;
@@ -163,6 +249,7 @@ export interface Track {
   highlights: string[];
   published?: boolean;
   finalAssessment?: McqItem[];
+  projects?: ProjectItem[];
   modules: CurriculumModule[];
 }
 
@@ -170,6 +257,16 @@ export interface LearningHistoryEntry {
   trackId: string;
   lessonId: string;
   visitedAt: string;
+}
+
+export interface WrongAnswerEntry {
+  questionId: string;
+  lessonId: string;
+  trackId: string;
+  question: string;
+  selectedOption: string;
+  correctOption: string;
+  explanation: string;
 }
 
 export interface UserProgress {
@@ -180,6 +277,7 @@ export interface UserProgress {
   bookmarks: Record<string, boolean>;
   notesByLesson: Record<string, string>;
   quizScoresByLesson: Record<string, { score: number; total: number }>;
+  wrongAnswers: Record<string, WrongAnswerEntry>;
   totalReps: number;
   xp: number;
   lastVisited: {

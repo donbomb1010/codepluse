@@ -43,6 +43,8 @@ export function App() {
     toggleBookmark,
     saveNote,
     saveQuizScore,
+    recordWrongAnswer,
+    resolveWrongAnswer,
     setLastVisited,
     resetProgress
   } = useProgress();
@@ -154,6 +156,7 @@ export function App() {
               progress={progress}
               onBack={() => setView({ kind: 'hub' })}
               onSelectLesson={(lessonId) => openLesson(currentTrack.id, lessonId)}
+              onResolveWrongAnswer={resolveWrongAnswer}
             />
           )}
 
@@ -170,6 +173,7 @@ export function App() {
               onToggleBookmark={toggleBookmark}
               onSaveNote={saveNote}
               onSaveQuizScore={saveQuizScore}
+              onRecordWrongAnswer={recordWrongAnswer}
             />
           )}
         </Suspense>

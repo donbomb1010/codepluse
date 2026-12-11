@@ -98,9 +98,25 @@ export interface TrackAuditRow {
   publishedCount: number;
   withRichIntro: number;
   withExamples: number;
+  withPrograms: number;
   withExercises: number;
   withAssessments: number;
+  projectCount: number;
+  mcqCount: number;
   status: 'Complete' | 'Partial' | 'Empty';
+}
+
+export interface CoverageSummary {
+  totalTracks: number;
+  totalModules: number;
+  totalTopics: number;
+  totalExamples: number;
+  totalPracticePrograms: number;
+  totalExercises: number;
+  totalMcqs: number;
+  totalProjects: number;
+  completeTracks: number;
+  partialTracks: number;
 }
 
 export function auditCurriculum(tracks: Track[]): TrackAuditRow[] {
@@ -110,8 +126,14 @@ export function auditCurriculum(tracks: Track[]): TrackAuditRow[] {
     const publishedCount = lessons.filter((l) => l.published !== false).length;
     const withRichIntro = lessons.filter((l) => Boolean(l.intro && l.explanation)).length;
     const withExamples = lessons.filter((l) => (l.examples?.length || 0) >= 1).length;
+    const withPrograms = lessons.filter((l) => (l.practicePrograms?.length || 0) >= 1).length;
     const withExercises = lessons.filter((l) => (l.exercises?.length || 0) >= 1).length;
     const withAssessments = lessons.filter((l) => (l.assessments?.mcqs?.length || 0) >= 1).length;
+    const mcqCount =
+      lessons.reduce((sum, l) => sum + (l.assessments?.mcqs?.length || 0), 0) +
+      track.modules.reduce((sum, m) => sum + (m.chapterTest?.length || 0), 0) +
+      (track.finalAssessment?.length || 0);
+    const projectCount = track.projects?.length || 0;
 
     const status: TrackAuditRow['status'] =
       topicCount === 0
@@ -132,11 +154,39 @@ export function auditCurriculum(tracks: Track[]): TrackAuditRow[] {
       publishedCount,
       withRichIntro,
       withExamples,
+      withPrograms,
       withExercises,
       withAssessments,
+      projectCount,
+      mcqCount,
       status
     };
   });
+}
+
+export function computeCoverageSummary(tracks: Track[]): CoverageSummary {
+  const rows = auditCurriculum(tracks);
+  return {
+    totalTracks: tracks.length,
+    totalModules: rows.reduce((s, r) => s + r.moduleCount, 0),
+    totalTopics: rows.reduce((s, r) => s + r.topicCount, 0),
+    totalExamples: tracks.reduce(
+      (s, t) => s + t.modules.flatMap((m) => m.lessons).reduce((ls, l) => ls + Math.max(1, l.examples?.length || 0), 0),
+      0
+    ),
+    totalPracticePrograms: tracks.reduce(
+      (s, t) => s + t.modules.flatMap((m) => m.lessons).reduce((ls, l) => ls + (l.practicePrograms?.length || 0), 0),
+      0
+    ),
+    totalExercises: tracks.reduce(
+      (s, t) => s + t.modules.flatMap((m) => m.lessons).reduce((ls, l) => ls + (l.exercises?.length || 0), 0),
+      0
+    ),
+    totalMcqs: rows.reduce((s, r) => s + r.mcqCount, 0),
+    totalProjects: rows.reduce((s, r) => s + r.projectCount, 0),
+    completeTracks: rows.filter((r) => r.status === 'Complete').length,
+    partialTracks: rows.filter((r) => r.status === 'Partial').length
+  };
 }
 
 export interface BulkValidationResult {

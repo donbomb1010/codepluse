@@ -192,6 +192,80 @@ int main(void) {
                 solutionExplanation: 'Returning 1 alerts parent shells and CI runners that the check failed.'
               }
             ],
+            practicePrograms: [
+              {
+                id: 'c-pp-mult',
+                difficulty: 'Beginner',
+                title: 'Multiplication Table (5x)',
+                problem: 'Print the multiplication table for n = 5 from 1 to 10.',
+                code: `#include <stdio.h>\nint main(void) {\n  for (int i = 1; i <= 5; i++) printf("5 x %d = %d\\n", i, 5 * i);\n  return 0;\n}`,
+                expectedOutput: `5 x 1 = 5\n5 x 2 = 10\n5 x 3 = 15\n5 x 4 = 20\n5 x 5 = 25`,
+                explanation: 'Loops from 1 to 5 multiplying n * i each iteration.'
+              },
+              {
+                id: 'c-pp-fact',
+                difficulty: 'Beginner',
+                title: 'Factorial of N',
+                problem: 'Compute 5! iteratively using a long long accumulator.',
+                code: `#include <stdio.h>\nint main(void) {\n  long long f = 1;\n  for (int i = 2; i <= 5; i++) f *= i;\n  printf("5! = %lld\\n", f);\n  return 0;\n}`,
+                expectedOutput: `5! = 120`,
+                explanation: 'Using long long prevents 32-bit overflow up to 20!.'
+              },
+              {
+                id: 'c-pp-reverse',
+                difficulty: 'Beginner',
+                title: 'Reverse Digits of an Integer',
+                problem: 'Reverse 1234 into 4321 using % 10 and / 10.',
+                code: `#include <stdio.h>\nint main(void) {\n  int n = 1234, rev = 0;\n  while (n > 0) { rev = rev * 10 + (n % 10); n /= 10; }\n  printf("%d\\n", rev);\n  return 0;\n}`,
+                expectedOutput: `4321`,
+                explanation: 'Extracts the last digit with n % 10 and shifts rev left in base 10.'
+              },
+              {
+                id: 'c-pp-palindrome',
+                difficulty: 'Intermediate',
+                title: 'Check Palindrome Number',
+                problem: 'Verify whether 1221 reads the same forwards and backwards.',
+                code: `#include <stdio.h>\nint main(void) {\n  int n = 1221, orig = n, rev = 0;\n  while (n > 0) { rev = rev * 10 + (n % 10); n /= 10; }\n  printf("%s\\n", orig == rev ? "Palindrome" : "Not");\n  return 0;\n}`,
+                expectedOutput: `Palindrome`,
+                explanation: 'Compare reversed integer against the preserved orig copy.'
+              },
+              {
+                id: 'c-pp-armstrong',
+                difficulty: 'Intermediate',
+                title: 'Check Armstrong Number (153)',
+                problem: 'Verify whether sum of cubes of digits of 153 equals 153.',
+                code: `#include <stdio.h>\nint main(void) {\n  int n = 153, orig = n, sum = 0;\n  while (n > 0) { int d = n % 10; sum += d * d * d; n /= 10; }\n  printf("%s\\n", sum == orig ? "Armstrong" : "Not");\n  return 0;\n}`,
+                expectedOutput: `Armstrong`,
+                explanation: '1^3 + 5^3 + 3^3 = 1 + 125 + 27 = 153.'
+              },
+              {
+                id: 'c-pp-fib',
+                difficulty: 'Intermediate',
+                title: 'Fibonacci Series (First 6 Terms)',
+                problem: 'Print the first 6 Fibonacci numbers iteratively in O(1) space.',
+                code: `#include <stdio.h>\nint main(void) {\n  int a = 0, b = 1;\n  for (int i = 0; i < 6; i++) { printf("%d ", a); int nxt = a + b; a = b; b = nxt; }\n  return 0;\n}`,
+                expectedOutput: `0 1 1 2 3 5`,
+                explanation: 'Advances two rolling variables (a, b) without recursion overhead.'
+              },
+              {
+                id: 'c-pp-floyd',
+                difficulty: 'Advanced',
+                title: "Floyd's Triangle Pattern",
+                problem: 'Print 4 rows of sequential integers forming Floyd’s Triangle.',
+                code: `#include <stdio.h>\nint main(void) {\n  int val = 1;\n  for (int r = 1; r <= 4; r++) {\n    for (int c = 1; c <= r; c++) printf("%d ", val++);\n    printf("\\n");\n  }\n  return 0;\n}`,
+                expectedOutput: `1 \n2 3 \n4 5 6 \n7 8 9 10`,
+                explanation: 'Row r prints r consecutive numbers incrementing val++.'
+              },
+              {
+                id: 'c-pp-pascal',
+                difficulty: 'Advanced',
+                title: "Pascal's Triangle (4 Rows)",
+                problem: 'Compute binomial coefficients row-by-row without factorials.',
+                code: `#include <stdio.h>\nint main(void) {\n  for (int r = 0; r < 4; r++) {\n    int coef = 1;\n    for (int c = 0; c <= r; c++) {\n      printf("%d ", coef);\n      coef = coef * (r - c) / (c + 1);\n    }\n    printf("\\n");\n  }\n  return 0;\n}`,
+                expectedOutput: `1 \n1 1 \n1 2 1 \n1 3 3 1`,
+                explanation: 'Updates C(r, c+1) = C(r, c) * (r - c) / (c + 1) in O(1) per element.'
+              }
+            ],
             assessments: {
               mcqs: [
                 {
@@ -413,6 +487,80 @@ int main(void) {
                 solutionExplanation: 'Testing divisors up to sqrt(n) runs in O(sqrt(n)) time.'
               }
             ],
+            practicePrograms: [
+              {
+                id: 'c-pp-mult',
+                difficulty: 'Beginner',
+                title: 'Multiplication Table (5x)',
+                problem: 'Print the multiplication table for n = 5 from 1 to 10.',
+                code: `#include <stdio.h>\nint main(void) {\n  for (int i = 1; i <= 5; i++) printf("5 x %d = %d\\n", i, 5 * i);\n  return 0;\n}`,
+                expectedOutput: `5 x 1 = 5\n5 x 2 = 10\n5 x 3 = 15\n5 x 4 = 20\n5 x 5 = 25`,
+                explanation: 'Loops from 1 to 5 multiplying n * i each iteration.'
+              },
+              {
+                id: 'c-pp-fact',
+                difficulty: 'Beginner',
+                title: 'Factorial of N',
+                problem: 'Compute 5! iteratively using a long long accumulator.',
+                code: `#include <stdio.h>\nint main(void) {\n  long long f = 1;\n  for (int i = 2; i <= 5; i++) f *= i;\n  printf("5! = %lld\\n", f);\n  return 0;\n}`,
+                expectedOutput: `5! = 120`,
+                explanation: 'Using long long prevents 32-bit overflow up to 20!.'
+              },
+              {
+                id: 'c-pp-reverse',
+                difficulty: 'Beginner',
+                title: 'Reverse Digits of an Integer',
+                problem: 'Reverse 1234 into 4321 using % 10 and / 10.',
+                code: `#include <stdio.h>\nint main(void) {\n  int n = 1234, rev = 0;\n  while (n > 0) { rev = rev * 10 + (n % 10); n /= 10; }\n  printf("%d\\n", rev);\n  return 0;\n}`,
+                expectedOutput: `4321`,
+                explanation: 'Extracts the last digit with n % 10 and shifts rev left in base 10.'
+              },
+              {
+                id: 'c-pp-palindrome',
+                difficulty: 'Intermediate',
+                title: 'Check Palindrome Number',
+                problem: 'Verify whether 1221 reads the same forwards and backwards.',
+                code: `#include <stdio.h>\nint main(void) {\n  int n = 1221, orig = n, rev = 0;\n  while (n > 0) { rev = rev * 10 + (n % 10); n /= 10; }\n  printf("%s\\n", orig == rev ? "Palindrome" : "Not");\n  return 0;\n}`,
+                expectedOutput: `Palindrome`,
+                explanation: 'Compare reversed integer against the preserved orig copy.'
+              },
+              {
+                id: 'c-pp-armstrong',
+                difficulty: 'Intermediate',
+                title: 'Check Armstrong Number (153)',
+                problem: 'Verify whether sum of cubes of digits of 153 equals 153.',
+                code: `#include <stdio.h>\nint main(void) {\n  int n = 153, orig = n, sum = 0;\n  while (n > 0) { int d = n % 10; sum += d * d * d; n /= 10; }\n  printf("%s\\n", sum == orig ? "Armstrong" : "Not");\n  return 0;\n}`,
+                expectedOutput: `Armstrong`,
+                explanation: '1^3 + 5^3 + 3^3 = 1 + 125 + 27 = 153.'
+              },
+              {
+                id: 'c-pp-fib',
+                difficulty: 'Intermediate',
+                title: 'Fibonacci Series (First 6 Terms)',
+                problem: 'Print the first 6 Fibonacci numbers iteratively in O(1) space.',
+                code: `#include <stdio.h>\nint main(void) {\n  int a = 0, b = 1;\n  for (int i = 0; i < 6; i++) { printf("%d ", a); int nxt = a + b; a = b; b = nxt; }\n  return 0;\n}`,
+                expectedOutput: `0 1 1 2 3 5`,
+                explanation: 'Advances two rolling variables (a, b) without recursion overhead.'
+              },
+              {
+                id: 'c-pp-floyd',
+                difficulty: 'Advanced',
+                title: "Floyd's Triangle Pattern",
+                problem: 'Print 4 rows of sequential integers forming Floyd’s Triangle.',
+                code: `#include <stdio.h>\nint main(void) {\n  int val = 1;\n  for (int r = 1; r <= 4; r++) {\n    for (int c = 1; c <= r; c++) printf("%d ", val++);\n    printf("\\n");\n  }\n  return 0;\n}`,
+                expectedOutput: `1 \n2 3 \n4 5 6 \n7 8 9 10`,
+                explanation: 'Row r prints r consecutive numbers incrementing val++.'
+              },
+              {
+                id: 'c-pp-pascal',
+                difficulty: 'Advanced',
+                title: "Pascal's Triangle (4 Rows)",
+                problem: 'Compute binomial coefficients row-by-row without factorials.',
+                code: `#include <stdio.h>\nint main(void) {\n  for (int r = 0; r < 4; r++) {\n    int coef = 1;\n    for (int c = 0; c <= r; c++) {\n      printf("%d ", coef);\n      coef = coef * (r - c) / (c + 1);\n    }\n    printf("\\n");\n  }\n  return 0;\n}`,
+                expectedOutput: `1 \n1 1 \n1 2 1 \n1 3 3 1`,
+                explanation: 'Updates C(r, c+1) = C(r, c) * (r - c) / (c + 1) in O(1) per element.'
+              }
+            ],
             assessments: {
               mcqs: [
                 {
@@ -485,10 +633,54 @@ int main(void) {
                   fixedCode: `double r = 1.0 / 2.0;\nprintf("%f", r);`
                 }
               ],
+              fillInBlanks: [
+                {
+                  id: 'c-vars-fib-1',
+                  promptWithBlank: 'In C, the ________ operator returns the byte size of a type or variable at compile time.',
+                  answer: 'sizeof',
+                  explanation: 'sizeof(int) returns 4 on standard 32/64-bit LP64/LLP64 systems.'
+                },
+                {
+                  id: 'c-vars-fib-2',
+                  promptWithBlank: 'A ________ loop always runs its body at least once before evaluating the condition.',
+                  answer: 'do...while',
+                  explanation: 'do { ... } while (cond); checks cond at the bottom of the loop.'
+                }
+              ],
+              trueFalse: [
+                {
+                  id: 'c-vars-tf-1',
+                  statement: 'In ISO C, uninitialized local automatic variables are automatically zero-initialized.',
+                  isTrue: false,
+                  explanation: 'False. Automatic stack variables contain indeterminate garbage bytes unless explicitly initialized.'
+                },
+                {
+                  id: 'c-vars-tf-2',
+                  statement: 'Casting (double)a / b forces floating-point division even when both a and b are integers.',
+                  isTrue: true,
+                  explanation: 'True. Promoting one operand to double converts the division to double precision.'
+                }
+              ],
+              multiSelectMcqs: [
+                {
+                  id: 'c-vars-ms-1',
+                  question: 'Which of the following are valid loop keywords in C? (Select all that apply)',
+                  options: ['for', 'while', 'foreach', 'do...while'],
+                  correctIndices: [0, 1, 3],
+                  explanation: 'C supports for, while, and do...while; C has no foreach keyword.'
+                }
+              ],
               shortAnswers: [
                 {
                   question: 'When should you prefer const int over #define MAX 100?',
                   sampleAnswer: 'const variables obey scope rules, carry a concrete data type for compiler checks, and appear in debuggers, whereas #define is a raw text substitution.'
+                }
+              ],
+              longAnswers: [
+                {
+                  question: 'Explain integer promotion, explicit casting, and overflow pitfalls in C arithmetic.',
+                  keyPoints: ['Integer division truncation', 'Signed overflow is UB', 'Use <stdint.h> fixed widths & explicit casts'],
+                  sampleAnswer: 'C promotes narrow integer types (char/short) to int during arithmetic. Dividing two ints truncates toward zero unless one operand is cast to double. Signed integer overflow is undefined behavior, so choose int64_t or check bounds before multiplying.'
                 }
               ],
               interviewQuestions: [

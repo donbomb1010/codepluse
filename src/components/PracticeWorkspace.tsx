@@ -13,7 +13,7 @@ import {
   Trophy
 } from 'lucide-react';
 import { getAllLessonsInTrack } from '../data/tracks';
-import type { ConceptLesson, Track, UserProgress } from '../types/curriculum';
+import type { ConceptLesson, Track, UserProgress, WrongAnswerEntry } from '../types/curriculum';
 import { executeUserCode, type RunResult } from '../utils/codeRunner';
 import { executeSqlScript } from '../utils/sqlEngine';
 import { GhostCodeEditor, type EditorMode } from './GhostCodeEditor';
@@ -33,6 +33,7 @@ interface PracticeWorkspaceProps {
   onToggleBookmark: (lessonId: string) => void;
   onSaveNote: (lessonId: string, note: string) => void;
   onSaveQuizScore: (lessonId: string, score: number, total: number) => void;
+  onRecordWrongAnswer?: (entry: WrongAnswerEntry) => void;
 }
 
 export const PracticeWorkspace: React.FC<PracticeWorkspaceProps> = ({
@@ -45,7 +46,8 @@ export const PracticeWorkspace: React.FC<PracticeWorkspaceProps> = ({
   onToggleCompleted,
   onToggleBookmark,
   onSaveNote,
-  onSaveQuizScore
+  onSaveQuizScore,
+  onRecordWrongAnswer
 }) => {
   const allLessons = useMemo(() => getAllLessonsInTrack(track), [track]);
   const currentIndex = allLessons.findIndex((l) => l.id === lesson.id);
@@ -297,6 +299,7 @@ export const PracticeWorkspace: React.FC<PracticeWorkspaceProps> = ({
             onToggleBookmark={onToggleBookmark}
             onSaveNote={onSaveNote}
             onSaveQuizScore={onSaveQuizScore}
+            onRecordWrongAnswer={onRecordWrongAnswer}
           />
         </div>
 

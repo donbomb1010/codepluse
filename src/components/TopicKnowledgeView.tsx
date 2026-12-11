@@ -15,7 +15,7 @@ import {
   Terminal,
   Trophy
 } from 'lucide-react';
-import type { ConceptLesson, Track, UserProgress } from '../types/curriculum';
+import type { ConceptLesson, Track, UserProgress, WrongAnswerEntry } from '../types/curriculum';
 import {
   resolveAssessments,
   resolveExamples,
@@ -38,6 +38,7 @@ interface TopicKnowledgeViewProps {
   onToggleBookmark: (lessonId: string) => void;
   onSaveNote: (lessonId: string, note: string) => void;
   onSaveQuizScore: (lessonId: string, score: number, total: number) => void;
+  onRecordWrongAnswer?: (entry: WrongAnswerEntry) => void;
 }
 
 export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
@@ -50,7 +51,8 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
   onToggleCompleted,
   onToggleBookmark,
   onSaveNote,
-  onSaveQuizScore
+  onSaveQuizScore,
+  onRecordWrongAnswer
 }) => {
   const [tab, setTab] = useState<KnowledgeTab>('learn');
   const [revealedHints, setRevealedHints] = useState<Record<string, boolean>>({});
@@ -58,10 +60,16 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
   const [revealedPredictions, setRevealedPredictions] = useState<Record<string, boolean>>({});
   const [revealedErrors, setRevealedErrors] = useState<Record<string, boolean>>({});
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
+  const [tfAnswers, setTfAnswers] = useState<Record<string, boolean>>({});
+  const [blankInputs, setBlankInputs] = useState<Record<string, string>>({});
+  const [blankChecked, setBlankChecked] = useState<Record<string, boolean>>({});
+  const [multiPicked, setMultiPicked] = useState<Record<string, number[]>>({});
+  const [multiChecked, setMultiChecked] = useState<Record<string, boolean>>({});
 
   const intro = resolveTopicIntroduction(lesson, track.shortName);
   const explanation = resolveTopicExplanation(lesson);
   const examples = resolveExamples(lesson);
+  const practicePrograms = lesson.practicePrograms || [];
   const exercises = resolveExercises(lesson);
   const assessments = resolveAssessments(lesson);
 
@@ -75,6 +83,18 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
   const handleSelectMcq = (mcqId: string, optIdx: number) => {
     const next = { ...selectedAnswers, [mcqId]: optIdx };
     setSelectedAnswers(next);
+    const targetQ = assessments?.mcqs.find((q) => q.id === mcqId);
+    if (targetQ && optIdx !== targetQ.correctIndex && onRecordWrongAnswer) {
+      onRecordWrongAnswer({
+        questionId: targetQ.id,
+        lessonId: lesson.id,
+        trackId: track.id,
+        question: targetQ.question,
+        selectedOption: targetQ.options[optIdx],
+        correctOption: targetQ.options[targetQ.correctIndex],
+        explanation: targetQ.explanation
+      });
+    }
     if (assessments?.mcqs && assessments.mcqs.length > 0) {
       const answeredCount = assessments.mcqs.filter((q) => next[q.id] !== undefined).length;
       if (answeredCount === assessments.mcqs.length) {
@@ -86,19 +106,23 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
     }
   };
 
-  const relatedLessons = allLessonsInTrack.filter(
-    (l) => l.id !== lesson.id && (lesson.relatedTopicIds?.includes(l.id) || Math.abs(l.stepNumber - lesson.stepNumber) <= 2)
-  ).slice(0, 4);
+  const relatedLessons = allLessonsInTrack
+    .filter(
+      (l) =>
+        l.id !== lesson.id &&
+        (lesson.relatedTopicIds?.includes(l.id) || Math.abs(l.stepNumber - lesson.stepNumber) <= 2)
+    )
+    .slice(0, 4);
 
   return (
     <div className="space-y-4">
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        {/* Header Metadata + Bookmark & Complete Controls */}
+        {/* Header Metadata */}
         <div className="border-b border-slate-100 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700">
-                Step {lesson.stepNumber}
+                Topic {lesson.stepNumber}
               </span>
               {lesson.chapterTitle && (
                 <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
@@ -106,6 +130,7 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                 </span>
               )}
               <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                {lesson.levelNumber ? `Level ${lesson.levelNumber}: ` : ''}
                 {lesson.difficulty} &bull; ~{lesson.estimatedMinutes}m
               </span>
             </div>
@@ -121,7 +146,9 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                     : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                <Bookmark className={`h-3.5 w-3.5 ${isBookmarked ? 'fill-amber-500 text-amber-500' : ''}`} />
+                <Bookmark
+                  className={`h-3.5 w-3.5 ${isBookmarked ? 'fill-amber-500 text-amber-500' : ''}`}
+                />
                 {isBookmarked ? 'Saved' : 'Save'}
               </button>
               <button
@@ -170,7 +197,11 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
           {[
             { id: 'learn' as const, label: 'Learn', icon: BookOpen },
             { id: 'examples' as const, label: `Examples (${examples.length})`, icon: Code2 },
-            { id: 'exercises' as const, label: `Exercises (${exercises.length})`, icon: Terminal },
+            {
+              id: 'exercises' as const,
+              label: `Practice (${exercises.length + practicePrograms.length})`,
+              icon: Terminal
+            },
             {
               id: 'quiz' as const,
               label: assessments ? `Quiz (${assessments.mcqs.length})` : 'Quiz & Prep',
@@ -187,7 +218,7 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                 onClick={() => setTab(item.id)}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                   active
-                    ? 'bg-white text-sky-700 shadow-2xs border border-sky-200'
+                    ? 'border border-sky-200 bg-white text-sky-700 shadow-2xs'
                     : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
                 }`}
               >
@@ -265,7 +296,10 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {explanation.terminology.map((t) => (
-                    <div key={t.term} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
+                    <div
+                      key={t.term}
+                      className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs"
+                    >
                       <div className="font-bold text-slate-900">{t.term}</div>
                       <div className="mt-0.5 text-slate-600">{t.definition}</div>
                     </div>
@@ -280,7 +314,10 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
         {tab === 'examples' && (
           <div className="space-y-4 p-5">
             {examples.map((ex) => (
-              <div key={ex.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+              <div
+                key={ex.id}
+                className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="rounded-md bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
@@ -303,7 +340,7 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                 </pre>
 
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2 font-mono text-xs text-emerald-900">
-                  <span className="font-sans text-[10px] font-bold uppercase text-emerald-700 block">
+                  <span className="block font-sans text-[10px] font-bold uppercase text-emerald-700">
                     Expected Output
                   </span>
                   {ex.expectedOutput}
@@ -314,7 +351,7 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                     <div className="text-[11px] font-bold text-slate-700">Line-by-Line:</div>
                     {ex.lineByLine.map((lbl, idx) => (
                       <div key={idx} className="text-xs text-slate-600">
-                        <code className="rounded bg-white px-1.5 py-0.5 text-[11px] text-sky-800 border border-slate-200">
+                        <code className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-sky-800">
                           {lbl.line}
                         </code>{' '}
                         &mdash; {lbl.explanation}
@@ -327,92 +364,147 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
           </div>
         )}
 
-        {/* TAB 3: EXERCISES */}
+        {/* TAB 3: PRACTICE PROGRAMS & EXERCISES */}
         {tab === 'exercises' && (
-          <div className="space-y-4 p-5">
-            {exercises.length === 0 ? (
+          <div className="space-y-5 p-5">
+            {practicePrograms.length > 0 && (
+              <div className="space-y-3">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Practice Programs ({practicePrograms.length})
+                </div>
+                {practicePrograms.map((pp) => (
+                  <div
+                    key={pp.id}
+                    className="space-y-2.5 rounded-xl border border-sky-200 bg-sky-50/30 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="rounded-md bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+                          {pp.difficulty}
+                        </span>
+                        <h3 className="mt-1 text-sm font-bold text-slate-900">{pp.title}</h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onLoadCodeInEditor(pp.code, 'ghost')}
+                        className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-700 cursor-pointer"
+                      >
+                        <Play className="h-3 w-3 fill-white" />
+                        Practice in Ghost-Code
+                      </button>
+                    </div>
+                    <p className="text-xs text-slate-700">{pp.problem}</p>
+                    <pre className="overflow-x-auto rounded-lg border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800">
+                      {pp.code}
+                    </pre>
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 px-3 py-2 font-mono text-[11px] text-emerald-900">
+                      Output: {pp.expectedOutput}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {exercises.length === 0 && practicePrograms.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-600">
                 Practice the reference code on the right workspace in Ghost-Code or Free-Code Recall mode, or modify inputs and click Run Code to test your own variations!
               </div>
             ) : (
-              exercises.map((ex) => {
-                const showHint = Boolean(revealedHints[ex.id]);
-                const showSol = Boolean(revealedSolutions[ex.id]);
-                return (
-                  <div key={ex.id} className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="rounded-md bg-sky-50 border border-sky-200 px-2 py-0.5 text-[10px] font-bold text-sky-700">
-                          {ex.difficulty}
-                        </span>
-                        <h3 className="mt-1 text-sm font-bold text-slate-900">{ex.title}</h3>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onLoadCodeInEditor(ex.starterCode, 'free')}
-                        className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-700 cursor-pointer"
-                      >
-                        <Play className="h-3 w-3 fill-white" />
-                        Solve in Editor
-                      </button>
-                    </div>
-
-                    <p className="text-xs leading-relaxed text-slate-700">{ex.question}</p>
-
-                    <ul className="space-y-1 text-xs text-slate-600">
-                      {ex.requirements.map((r) => (
-                        <li key={r}>&bull; {r}</li>
-                      ))}
-                    </ul>
-
-                    {ex.testCases.length > 0 && (
-                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
-                        <div className="font-bold text-slate-700 mb-1">Sample Test Case:</div>
-                        <div className="font-mono text-[11px] text-slate-600">
-                          Output: {ex.testCases[0].expectedOutput}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setRevealedHints((prev) => ({ ...prev, [ex.id]: !prev[ex.id] }))
-                        }
-                        className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800 cursor-pointer"
-                      >
-                        {showHint ? 'Hide Hint' : 'Show Hint'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setRevealedSolutions((prev) => ({ ...prev, [ex.id]: !prev[ex.id] }))
-                        }
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-700 cursor-pointer"
-                      >
-                        {showSol ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                        {showSol ? 'Hide Solution' : 'Reveal Solution'}
-                      </button>
-                    </div>
-
-                    {showHint && (
-                      <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs text-amber-900">
-                        Hint: {ex.hint}
-                      </div>
-                    )}
-
-                    {showSol && (
-                      <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-3">
-                        <pre className="overflow-x-auto font-mono text-xs text-slate-800">
-                          {ex.solutionCode}
-                        </pre>
-                        <div className="text-xs text-emerald-900">{ex.solutionExplanation}</div>
-                      </div>
-                    )}
+              exercises.length > 0 && (
+                <div className="space-y-3">
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Coding Challenges ({exercises.length})
                   </div>
-                );
-              })
+                  {exercises.map((ex) => {
+                    const showHint = Boolean(revealedHints[ex.id]);
+                    const showSol = Boolean(revealedSolutions[ex.id]);
+                    return (
+                      <div
+                        key={ex.id}
+                        className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
+                              {ex.difficulty}
+                            </span>
+                            <h3 className="mt-1 text-sm font-bold text-slate-900">{ex.title}</h3>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onLoadCodeInEditor(ex.starterCode, 'free')}
+                            className="inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-700 cursor-pointer"
+                          >
+                            <Play className="h-3 w-3 fill-white" />
+                            Solve in Editor
+                          </button>
+                        </div>
+
+                        <p className="text-xs leading-relaxed text-slate-700">{ex.question}</p>
+
+                        <ul className="space-y-1 text-xs text-slate-600">
+                          {ex.requirements.map((r) => (
+                            <li key={r}>&bull; {r}</li>
+                          ))}
+                        </ul>
+
+                        {ex.testCases.length > 0 && (
+                          <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
+                            <div className="mb-1 font-bold text-slate-700">Sample Test Case:</div>
+                            <div className="font-mono text-[11px] text-slate-600">
+                              Expected: {ex.testCases[0].expectedOutput}
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedHints((prev) => ({ ...prev, [ex.id]: !prev[ex.id] }))
+                            }
+                            className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800 cursor-pointer"
+                          >
+                            {showHint ? 'Hide Hint' : 'Show Hint'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedSolutions((prev) => ({
+                                ...prev,
+                                [ex.id]: !prev[ex.id]
+                              }))
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                          >
+                            {showSol ? (
+                              <EyeOff className="h-3 w-3" />
+                            ) : (
+                              <Eye className="h-3 w-3" />
+                            )}
+                            {showSol ? 'Hide Solution' : 'Reveal Solution'}
+                          </button>
+                        </div>
+
+                        {showHint && (
+                          <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs text-amber-900">
+                            Hint: {ex.hint}
+                          </div>
+                        )}
+
+                        {showSol && (
+                          <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-3">
+                            <pre className="overflow-x-auto font-mono text-xs text-slate-800">
+                              {ex.solutionCode}
+                            </pre>
+                            <div className="text-xs text-emerald-900">{ex.solutionExplanation}</div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )
             )}
           </div>
         )}
@@ -433,7 +525,7 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                   </div>
                 )}
 
-                {/* MCQs */}
+                {/* Single-Choice MCQs */}
                 <div className="space-y-3">
                   <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     Multiple Choice Questions ({assessments.mcqs.length})
@@ -442,7 +534,10 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                     const picked = selectedAnswers[q.id];
                     const hasPicked = picked !== undefined;
                     return (
-                      <div key={q.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">
+                      <div
+                        key={q.id}
+                        className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/60 p-4"
+                      >
                         <div className="text-xs font-bold text-slate-900">
                           {qIdx + 1}. {q.question}
                         </div>
@@ -450,10 +545,14 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                           {q.options.map((opt, optIdx) => {
                             const isSelected = picked === optIdx;
                             const isCorrect = q.correctIndex === optIdx;
-                            let style = 'border-slate-200 bg-white text-slate-700 hover:border-sky-300';
+                            let style =
+                              'border-slate-200 bg-white text-slate-700 hover:border-sky-300';
                             if (hasPicked) {
-                              if (isCorrect) style = 'border-emerald-300 bg-emerald-50 text-emerald-900 font-semibold';
-                              else if (isSelected) style = 'border-rose-300 bg-rose-50 text-rose-800';
+                              if (isCorrect)
+                                style =
+                                  'border-emerald-300 bg-emerald-50 text-emerald-900 font-semibold';
+                              else if (isSelected)
+                                style = 'border-rose-300 bg-rose-50 text-rose-800';
                             }
                             return (
                               <button
@@ -468,7 +567,7 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                           })}
                         </div>
                         {hasPicked && (
-                          <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-[11px] text-slate-600">
+                          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-600">
                             {q.explanation}
                           </div>
                         )}
@@ -476,6 +575,147 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                     );
                   })}
                 </div>
+
+                {/* Multi-Select MCQs */}
+                {assessments.multiSelectMcqs && assessments.multiSelectMcqs.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Multiple Correct Answers
+                    </div>
+                    {assessments.multiSelectMcqs.map((mq) => {
+                      const picked = multiPicked[mq.id] || [];
+                      const checked = Boolean(multiChecked[mq.id]);
+                      return (
+                        <div key={mq.id} className="space-y-2 rounded-xl border border-slate-200 bg-white p-3.5">
+                          <div className="text-xs font-bold text-slate-900">{mq.question}</div>
+                          <div className="space-y-1">
+                            {mq.options.map((opt, oIdx) => {
+                              const active = picked.includes(oIdx);
+                              const isRight = mq.correctIndices.includes(oIdx);
+                              return (
+                                <button
+                                  key={oIdx}
+                                  type="button"
+                                  onClick={() =>
+                                    setMultiPicked((prev) => ({
+                                      ...prev,
+                                      [mq.id]: active
+                                        ? picked.filter((x) => x !== oIdx)
+                                        : [...picked, oIdx]
+                                    }))
+                                  }
+                                  className={`w-full rounded-lg border px-3 py-1.5 text-left text-xs cursor-pointer ${
+                                    checked
+                                      ? isRight
+                                        ? 'border-emerald-300 bg-emerald-50 text-emerald-900 font-semibold'
+                                        : active
+                                        ? 'border-rose-300 bg-rose-50 text-rose-800'
+                                        : 'border-slate-200 bg-white text-slate-600'
+                                      : active
+                                      ? 'border-sky-400 bg-sky-50 text-sky-900 font-semibold'
+                                      : 'border-slate-200 bg-slate-50 text-slate-700'
+                                  }`}
+                                >
+                                  [{active ? 'x' : ' '}] {opt}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setMultiChecked((prev) => ({ ...prev, [mq.id]: true }))
+                            }
+                            className="rounded-lg bg-sky-600 px-3 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                          >
+                            Check Answer
+                          </button>
+                          {checked && (
+                            <div className="text-[11px] text-slate-600">{mq.explanation}</div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* True / False */}
+                {assessments.trueFalse && assessments.trueFalse.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      True or False
+                    </div>
+                    {assessments.trueFalse.map((tf) => {
+                      const picked = tfAnswers[tf.id];
+                      const answered = picked !== undefined;
+                      return (
+                        <div key={tf.id} className="space-y-2 rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+                          <div className="font-semibold text-slate-900">{tf.statement}</div>
+                          <div className="flex gap-2">
+                            {[true, false].map((val) => (
+                              <button
+                                key={String(val)}
+                                type="button"
+                                onClick={() => setTfAnswers((p) => ({ ...p, [tf.id]: val }))}
+                                className={`rounded-lg border px-3 py-1 font-semibold cursor-pointer ${
+                                  answered && val === tf.isTrue
+                                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                    : answered && picked === val
+                                    ? 'border-rose-300 bg-rose-50 text-rose-800'
+                                    : 'border-slate-200 bg-slate-50 text-slate-700'
+                                }`}
+                              >
+                                {val ? 'True' : 'False'}
+                              </button>
+                            ))}
+                          </div>
+                          {answered && <div className="text-[11px] text-slate-600">{tf.explanation}</div>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Fill in the Blanks */}
+                {assessments.fillInBlanks && assessments.fillInBlanks.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Fill in the Blanks
+                    </div>
+                    {assessments.fillInBlanks.map((fb) => {
+                      const val = blankInputs[fb.id] || '';
+                      const checked = Boolean(blankChecked[fb.id]);
+                      const correct = val.trim().toLowerCase() === fb.answer.toLowerCase();
+                      return (
+                        <div key={fb.id} className="space-y-2 rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+                          <div className="font-semibold text-slate-900">{fb.promptWithBlank}</div>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              value={val}
+                              onChange={(e) => setBlankInputs((p) => ({ ...p, [fb.id]: e.target.value }))}
+                              placeholder="Type missing keyword..."
+                              className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setBlankChecked((p) => ({ ...p, [fb.id]: true }))}
+                              className="rounded-lg bg-sky-600 px-3 py-1 font-semibold text-white cursor-pointer"
+                            >
+                              Check
+                            </button>
+                          </div>
+                          {checked && (
+                            <div className={`text-[11px] font-medium ${correct ? 'text-emerald-700' : 'text-rose-700'}`}>
+                              {correct ? 'Correct! ' : `Answer: ${fb.answer}. `}
+                              {fb.explanation}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* Output Prediction */}
                 {assessments.outputPredictions.length > 0 && (
@@ -486,7 +726,10 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                     {assessments.outputPredictions.map((op) => {
                       const shown = Boolean(revealedPredictions[op.id]);
                       return (
-                        <div key={op.id} className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2">
+                        <div
+                          key={op.id}
+                          className="space-y-2 rounded-xl border border-slate-200 bg-white p-3.5"
+                        >
                           <pre className="overflow-x-auto rounded-lg bg-slate-900 p-2.5 font-mono text-xs text-sky-100">
                             {op.code}
                           </pre>
@@ -501,7 +744,9 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                           </button>
                           {shown && (
                             <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5 text-xs">
-                              <div className="font-mono font-bold text-emerald-900">{op.expectedOutput}</div>
+                              <div className="font-mono font-bold text-emerald-900">
+                                {op.expectedOutput}
+                              </div>
                               <div className="mt-1 text-slate-600">{op.explanation}</div>
                             </div>
                           )}
@@ -520,7 +765,10 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                     {assessments.findErrors.map((fe) => {
                       const shown = Boolean(revealedErrors[fe.id]);
                       return (
-                        <div key={fe.id} className="rounded-xl border border-rose-200/70 bg-rose-50/20 p-3.5 space-y-2">
+                        <div
+                          key={fe.id}
+                          className="space-y-2 rounded-xl border border-rose-200/70 bg-rose-50/20 p-3.5"
+                        >
                           <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-700">
                             <AlertTriangle className="h-3.5 w-3.5" />
                             Spot &amp; Fix the Error
@@ -539,7 +787,9 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                           </button>
                           {shown && (
                             <div className="space-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/50 p-2.5 text-xs">
-                              <div className="font-semibold text-slate-800">{fe.errorDescription}</div>
+                              <div className="font-semibold text-slate-800">
+                                {fe.errorDescription}
+                              </div>
                               <pre className="overflow-x-auto font-mono text-[11px] text-emerald-900">
                                 {fe.fixedCode}
                               </pre>
@@ -551,14 +801,31 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                   </div>
                 )}
 
-                {/* Interview Questions */}
+                {/* Long & Interview Questions */}
+                {assessments.longAnswers && assessments.longAnswers.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Deep Theory / Long Answers
+                    </div>
+                    {assessments.longAnswers.map((la, idx) => (
+                      <div key={idx} className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+                        <div className="font-bold text-slate-900">{la.question}</div>
+                        <div className="text-slate-600">{la.sampleAnswer}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {assessments.interviewQuestions.length > 0 && (
                   <div className="space-y-2">
                     <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
                       Interview Questions
                     </div>
                     {assessments.interviewQuestions.map((iq, idx) => (
-                      <div key={idx} className="rounded-xl border border-sky-100 bg-sky-50/50 p-3.5 text-xs space-y-1">
+                      <div
+                        key={idx}
+                        className="space-y-1 rounded-xl border border-sky-100 bg-sky-50/50 p-3.5 text-xs"
+                      >
                         <div className="font-bold text-slate-900">{iq.question}</div>
                         <div className="text-slate-600">{iq.answer}</div>
                       </div>
@@ -574,7 +841,7 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
         {tab === 'notes' && (
           <div className="space-y-4 p-5">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              <label className="mb-1.5 block text-xs font-bold text-slate-700">
                 Personal Study Notes for {lesson.title} (Auto-saved locally)
               </label>
               <textarea
@@ -599,7 +866,9 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
                       onClick={() => onSelectLesson(rel.id)}
                       className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition hover:border-sky-300 hover:bg-sky-50/50 cursor-pointer"
                     >
-                      <div className="text-[11px] font-bold text-sky-700">Step {rel.stepNumber}</div>
+                      <div className="text-[11px] font-bold text-sky-700">
+                        Topic {rel.stepNumber}
+                      </div>
                       <div className="text-xs font-bold text-slate-900">{rel.title}</div>
                       <div className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
                         {rel.shortSummary}
@@ -613,7 +882,6 @@ export const TopicKnowledgeView: React.FC<TopicKnowledgeViewProps> = ({
         )}
       </div>
 
-      {/* Live DSA Visualizer always stays visible under Learn/Examples when applicable */}
       {lesson.visualizer && lesson.visualizer !== 'none' && (
         <DsaVisualizer type={lesson.visualizer} />
       )}

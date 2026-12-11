@@ -6,10 +6,19 @@ import { moreLanguageTracks } from './curriculum/moreLanguages';
 import { webFrameworkTracks } from './curriculum/webFrameworks';
 import { mobileAndDatabaseTracks } from './curriculum/mobileAndDatabases';
 import { csSubjectTracks } from './curriculum/csSubjects';
+import { additionalLanguageAndDomainTracks } from './curriculum/additionalTracks';
+import { extraDsaModules } from './curriculum/dsaExpanded';
+import { PROJECTS_BY_TRACK } from './curriculum/projectsLibrary';
 import type { ConceptLesson, Track, TrackCategory } from '../types/curriculum';
 
-export const ALL_BUILTIN_TRACKS: Track[] = [
-  csSubjectTracks[0], // DSA spotlight first
+const enrichedDsaTrack: Track = {
+  ...csSubjectTracks[0],
+  badge: '26 Topics • All DS & Algos',
+  modules: [...csSubjectTracks[0].modules, ...extraDsaModules]
+};
+
+const rawTracks: Track[] = [
+  enrichedDsaTrack,
   ...dartAndFlutterTracks,
   ...javaAndPythonTracks,
   ...jsAndTsTracks,
@@ -17,8 +26,18 @@ export const ALL_BUILTIN_TRACKS: Track[] = [
   ...moreLanguageTracks,
   ...webFrameworkTracks,
   ...mobileAndDatabaseTracks,
-  ...csSubjectTracks.slice(1)
+  ...csSubjectTracks.slice(1),
+  ...additionalLanguageAndDomainTracks
 ];
+
+export const ALL_BUILTIN_TRACKS: Track[] = rawTracks.map((track, idx) => ({
+  ...track,
+  slug: track.slug || track.id,
+  order: track.order ?? idx + 1,
+  version: track.version || '2.0.0',
+  published: track.published ?? true,
+  projects: PROJECTS_BY_TRACK[track.id] || track.projects
+}));
 
 export const ALL_TRACKS: Track[] = ALL_BUILTIN_TRACKS;
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { UserProgress } from '../types/curriculum';
+import type { UserProgress, WrongAnswerEntry } from '../types/curriculum';
 
 const STORAGE_KEY = 'codepulse_progress_v1';
 
@@ -11,6 +11,7 @@ const DEFAULT_PROGRESS: UserProgress = {
   bookmarks: {},
   notesByLesson: {},
   quizScoresByLesson: {},
+  wrongAnswers: {},
   totalReps: 0,
   xp: 0,
   lastVisited: null,
@@ -117,6 +118,24 @@ export function useProgress() {
     }));
   }, []);
 
+  const recordWrongAnswer = useCallback((entry: WrongAnswerEntry) => {
+    setProgress((prev) => ({
+      ...prev,
+      wrongAnswers: {
+        ...prev.wrongAnswers,
+        [entry.questionId]: entry
+      }
+    }));
+  }, []);
+
+  const resolveWrongAnswer = useCallback((questionId: string) => {
+    setProgress((prev) => {
+      const next = { ...prev.wrongAnswers };
+      delete next[questionId];
+      return { ...prev, wrongAnswers: next };
+    });
+  }, []);
+
   const setLastVisited = useCallback((trackId: string, lessonId: string) => {
     setProgress((prev) => {
       const filtered = prev.history.filter((h) => h.lessonId !== lessonId);
@@ -149,6 +168,8 @@ export function useProgress() {
     toggleBookmark,
     saveNote,
     saveQuizScore,
+    recordWrongAnswer,
+    resolveWrongAnswer,
     setLastVisited,
     resetProgress
   };
