@@ -1,0 +1,16 @@
+{
+  "name": "CodePulse — Interactive Programming & DSA Learning Platform",
+  "short_name": "CodePulse",
+  "description": "Master 68 programming tracks, Data Structures & Algorithms, Flutter, React Native, SQL, and DevOps with interactive practice, live previews, and quizzes.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0284c7",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

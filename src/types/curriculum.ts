@@ -269,6 +269,14 @@ export interface WrongAnswerEntry {
   explanation: string;
 }
 
+export interface CertificateRecord {
+  id: string;
+  trackId: string;
+  trackName: string;
+  userName: string;
+  issuedAt: string;
+}
+
 export interface UserProgress {
   repsByLesson: Record<string, number>;
   bestWpmByLesson: Record<string, number>;
@@ -280,6 +288,10 @@ export interface UserProgress {
   wrongAnswers: Record<string, WrongAnswerEntry>;
   totalReps: number;
   xp: number;
+  streakDays?: number;
+  lastPracticeDate?: string;
+  lastPracticedAtByLesson?: Record<string, string>;
+  certificatesByTrack?: Record<string, CertificateRecord>;
   lastVisited: {
     trackId: string;
     lessonId: string;

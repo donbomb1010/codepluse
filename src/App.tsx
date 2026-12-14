@@ -1,10 +1,19 @@
-import { Suspense, lazy, useMemo, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Route, Routes, useMatch, useNavigate, useParams } from 'react-router-dom';
+import { AuthModal } from './components/AuthModal';
+import { CommandPalette } from './components/CommandPalette';
+import { Footer } from './components/Footer';
+import { HomePage } from './components/HomePage';
+import { AboutPage, ContactPage, PrivacyPage, TermsPage } from './components/InfoPages';
 import { LanguageHub } from './components/LanguageHub';
+import { LessonDiscussion } from './components/LessonDiscussion';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { Navbar } from './components/Navbar';
-import { SplashScreen } from './components/SplashScreen';
+import { NotFoundPage } from './components/NotFoundPage';
+import { useAuth } from './contexts/AuthContext';
 import { ALL_BUILTIN_TRACKS, getLessonInTrack, getTrackById } from './data/tracks';
 import { useProgress } from './hooks/useProgress';
+import { syncAccountProgress } from './services/cloudSyncService';
 import {
   clearAdminState,
   loadAdminState,
@@ -12,6 +21,8 @@ import {
   saveAdminState,
   type AdminCurriculumState
 } from './services/curriculumStore';
+import type { ConceptLesson, Track, UserProgress, WrongAnswerEntry } from './types/curriculum';
+import { getCatalogTotals } from './utils/trackStats';
 
 const TrackDetailView = lazy(() =>
   import('./components/TrackDetailView').then((m) => ({ default: m.TrackDetailView }))
@@ -21,20 +32,153 @@ const PracticeWorkspace = lazy(() =>
   import('./components/PracticeWorkspace').then((m) => ({ default: m.PracticeWorkspace }))
 );
 
-const AdminPanel = lazy(() =>
-  import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel }))
+const AdminGate = lazy(() =>
+  import('./components/AdminGate').then((m) => ({ default: m.AdminGate }))
 );
 
-type AppView =
-  | { kind: 'hub' }
-  | { kind: 'admin' }
-  | { kind: 'track'; trackId: string }
-  | { kind: 'workspace'; trackId: string; lessonId: string };
+const RoadmapsPage = lazy(() =>
+  import('./components/RoadmapsPage').then((m) => ({ default: m.RoadmapsPage }))
+);
+
+const DashboardPage = lazy(() =>
+  import('./components/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+
+const LeaderboardPage = lazy(() =>
+  import('./components/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage }))
+);
+
+const PublicProfilePage = lazy(() =>
+  import('./components/PublicProfilePage').then((m) => ({ default: m.PublicProfilePage }))
+);
+
+const PracticePage = lazy(() =>
+  import('./components/PracticePage').then((m) => ({ default: m.PracticePage }))
+);
+
+const ProjectsPage = lazy(() =>
+  import('./components/ProjectsPage').then((m) => ({ default: m.ProjectsPage }))
+);
+
+const CommunityPage = lazy(() =>
+  import('./components/CommunityPage').then((m) => ({ default: m.CommunityPage }))
+);
+
+const VerifyCertificatePage = lazy(() =>
+  import('./components/VerifyCertificatePage').then((m) => ({ default: m.VerifyCertificatePage }))
+);
+
+const FaqPage = lazy(() =>
+  import('./components/SupportPages').then((m) => ({ default: m.FaqPage }))
+);
+
+const HelpPage = lazy(() =>
+  import('./components/SupportPages').then((m) => ({ default: m.HelpPage }))
+);
+
+interface TrackRouteProps {
+  tracks: Track[];
+  progress: UserProgress;
+  onSelectLesson: (trackId: string, lessonId: string) => void;
+  onResolveWrongAnswer: (questionId: string) => void;
+  onToggleBookmark: (lessonId: string) => void;
+}
+
+function TrackRouteView({
+  tracks,
+  progress,
+  onSelectLesson,
+  onResolveWrongAnswer,
+  onToggleBookmark
+}: TrackRouteProps) {
+  const { trackId = '' } = useParams();
+  const navigate = useNavigate();
+  const track = getTrackById(trackId, tracks);
+
+  if (!track) {
+    return <NotFoundPage tracks={tracks} />;
+  }
+
+  return (
+    <TrackDetailView
+      track={track}
+      allTracks={tracks}
+      progress={progress}
+      onBack={() => navigate('/tracks')}
+      onSelectLesson={(lessonId) => onSelectLesson(track.id, lessonId)}
+      onResolveWrongAnswer={onResolveWrongAnswer}
+      onToggleBookmark={onToggleBookmark}
+    />
+  );
+}
+
+interface LessonRouteProps {
+  tracks: Track[];
+  progress: UserProgress;
+  onSelectLesson: (trackId: string, lessonId: string) => void;
+  onRecordRepetition: (lessonId: string, wpm: number, accuracy: number) => void;
+  onToggleCompleted: (lessonId: string) => void;
+  onToggleBookmark: (lessonId: string) => void;
+  onSaveNote: (lessonId: string, note: string) => void;
+  onSaveQuizScore: (lessonId: string, score: number, total: number) => void;
+  onRecordWrongAnswer: (entry: WrongAnswerEntry) => void;
+}
+
+function LessonRouteView({
+  tracks,
+  progress,
+  onSelectLesson,
+  onRecordRepetition,
+  onToggleCompleted,
+  onToggleBookmark,
+  onSaveNote,
+  onSaveQuizScore,
+  onRecordWrongAnswer
+}: LessonRouteProps) {
+  const { trackId = '', lessonId = '' } = useParams();
+  const navigate = useNavigate();
+  const track = getTrackById(trackId, tracks);
+  const lesson = track ? getLessonInTrack(trackId, lessonId, tracks) : undefined;
+
+  if (!track || !lesson) {
+    return <NotFoundPage tracks={tracks} />;
+  }
+
+  return (
+    <PracticeWorkspace
+      key={lesson.id}
+      track={track}
+      lesson={lesson}
+      progress={progress}
+      onBackToTrack={() => navigate(`/tracks/${track.id}`)}
+      onSelectLesson={(nextId) => onSelectLesson(track.id, nextId)}
+      onRecordRepetition={onRecordRepetition}
+      onToggleCompleted={onToggleCompleted}
+      onToggleBookmark={onToggleBookmark}
+      onSaveNote={onSaveNote}
+      onSaveQuizScore={onSaveQuizScore}
+      onRecordWrongAnswer={onRecordWrongAnswer}
+      discussionSlot={<LessonDiscussion lessonId={lesson.id} lessonTitle={lesson.title} />}
+    />
+  );
+}
 
 export function App() {
-  const [showSplash, setShowSplash] = useState(true);
-  const [view, setView] = useState<AppView>({ kind: 'hub' });
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const [adminState, setAdminState] = useState<AdminCurriculumState>(() => loadAdminState());
+  const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const {
     progress,
@@ -43,9 +187,11 @@ export function App() {
     toggleBookmark,
     saveNote,
     saveQuizScore,
+    issueCertificate,
     recordWrongAnswer,
     resolveWrongAnswer,
     setLastVisited,
+    replaceProgress,
     resetProgress
   } = useProgress();
 
@@ -58,6 +204,27 @@ export function App() {
     () => mergeCurriculum(ALL_BUILTIN_TRACKS, adminState, true),
     [adminState]
   );
+
+  const totals = useMemo(() => getCatalogTotals(publishedTracks), [publishedTracks]);
+
+  useEffect(() => {
+    if (user) {
+      syncAccountProgress(user, progress);
+    }
+  }, [user, progress]);
+
+  const trackMatch = useMatch('/tracks/:trackId');
+  const lessonMatch = useMatch('/tracks/:trackId/:lessonId');
+  const activeTrackId = lessonMatch?.params.trackId || trackMatch?.params.trackId;
+  const activeLessonId = lessonMatch?.params.lessonId;
+
+  const currentTrack: Track | undefined = activeTrackId
+    ? getTrackById(activeTrackId, publishedTracks)
+    : undefined;
+  const currentLesson: ConceptLesson | undefined =
+    activeTrackId && activeLessonId
+      ? getLessonInTrack(activeTrackId, activeLessonId, publishedTracks)
+      : undefined;
 
   const updateAdminState = (updater: (prev: AdminCurriculumState) => AdminCurriculumState) => {
     setAdminState((prev) => {
@@ -72,130 +239,154 @@ export function App() {
     setAdminState(loadAdminState());
   };
 
-  const activeTracks = view.kind === 'admin' ? allTracksIncludingDrafts : publishedTracks;
-  const currentTrack =
-    view.kind === 'track' || view.kind === 'workspace'
-      ? getTrackById(view.trackId, allTracksIncludingDrafts)
-      : undefined;
-  const currentLesson =
-    view.kind === 'workspace'
-      ? getLessonInTrack(view.trackId, view.lessonId, allTracksIncludingDrafts)
-      : undefined;
-
   const openTrack = (trackId: string) => {
-    setView({ kind: 'track', trackId });
+    navigate(`/tracks/${trackId}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const openLesson = (trackId: string, lessonId: string) => {
     setLastVisited(trackId, lessonId);
-    setView({ kind: 'workspace', trackId, lessonId });
+    navigate(`/tracks/${trackId}/${lessonId}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const resumeLast = () => {
-    if (progress.lastVisited) {
-      openLesson(progress.lastVisited.trackId, progress.lastVisited.lessonId);
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      <AnimatePresence>
-        {showSplash && (
-          <SplashScreen
-            key="splash"
-            trackCount={publishedTracks.length}
-            onComplete={() => setShowSplash(false)}
-          />
-        )}
-      </AnimatePresence>
-
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <Navbar
+        tracks={publishedTracks}
         currentTrack={currentTrack}
         currentLesson={currentLesson}
-        isAdminOpen={view.kind === 'admin'}
         progress={progress}
-        onGoHome={() => setView({ kind: 'hub' })}
-        onGoTrack={openTrack}
-        onOpenAdmin={() => setView({ kind: 'admin' })}
-        onReplaySplash={() => setShowSplash(true)}
-        onResumeLast={resumeLast}
+        onOpenCommandPalette={() => setCmdPaletteOpen(true)}
       />
 
-      <main className="flex-1">
-        {view.kind === 'hub' && (
-          <LanguageHub
-            tracks={activeTracks}
-            progress={progress}
-            onSelectTrack={openTrack}
-            onSelectLesson={openLesson}
-          />
-        )}
+      <CommandPalette
+        open={cmdPaletteOpen}
+        onClose={() => setCmdPaletteOpen(false)}
+        tracks={publishedTracks}
+      />
 
+      <AuthModal guestProgress={progress} onMergedProgress={replaceProgress} />
+
+      <main className="flex-1 min-w-0 w-full">
         <Suspense
           fallback={
             <div className="mx-auto max-w-7xl px-4 py-12 text-center text-xs font-semibold text-slate-500">
-              Loading workspace...
+              Loading CodePulse workspace...
             </div>
           }
         >
-          {view.kind === 'admin' && (
-            <AdminPanel
-              allTracksIncludingDrafts={allTracksIncludingDrafts}
-              onUpdateAdminState={updateAdminState}
-              onResetAdmin={resetAdmin}
-              onBack={() => setView({ kind: 'hub' })}
-              onPreviewLesson={openLesson}
+          <Routes>
+            <Route path="/" element={<HomePage tracks={publishedTracks} progress={progress} />} />
+            <Route
+              path="/tracks"
+              element={
+                <LanguageHub
+                  tracks={publishedTracks}
+                  progress={progress}
+                  onSelectTrack={openTrack}
+                  onSelectLesson={openLesson}
+                  onToggleTrackBookmark={toggleBookmark}
+                />
+              }
             />
-          )}
-
-          {view.kind === 'track' && currentTrack && (
-            <TrackDetailView
-              track={currentTrack}
-              progress={progress}
-              onBack={() => setView({ kind: 'hub' })}
-              onSelectLesson={(lessonId) => openLesson(currentTrack.id, lessonId)}
-              onResolveWrongAnswer={resolveWrongAnswer}
+            <Route
+              path="/tracks/:trackId"
+              element={
+                <TrackRouteView
+                  tracks={publishedTracks}
+                  progress={progress}
+                  onSelectLesson={openLesson}
+                  onResolveWrongAnswer={resolveWrongAnswer}
+                  onToggleBookmark={toggleBookmark}
+                />
+              }
             />
-          )}
-
-          {view.kind === 'workspace' && currentTrack && currentLesson && (
-            <PracticeWorkspace
-              key={currentLesson.id}
-              track={currentTrack}
-              lesson={currentLesson}
-              progress={progress}
-              onBackToTrack={() => openTrack(currentTrack.id)}
-              onSelectLesson={(lessonId) => openLesson(currentTrack.id, lessonId)}
-              onRecordRepetition={recordRepetition}
-              onToggleCompleted={toggleCompleted}
-              onToggleBookmark={toggleBookmark}
-              onSaveNote={saveNote}
-              onSaveQuizScore={saveQuizScore}
-              onRecordWrongAnswer={recordWrongAnswer}
+            <Route
+              path="/tracks/:trackId/:lessonId"
+              element={
+                <LessonRouteView
+                  tracks={publishedTracks}
+                  progress={progress}
+                  onSelectLesson={openLesson}
+                  onRecordRepetition={recordRepetition}
+                  onToggleCompleted={toggleCompleted}
+                  onToggleBookmark={toggleBookmark}
+                  onSaveNote={saveNote}
+                  onSaveQuizScore={saveQuizScore}
+                  onRecordWrongAnswer={recordWrongAnswer}
+                />
+              }
             />
-          )}
+            <Route
+              path="/roadmaps"
+              element={<RoadmapsPage tracks={publishedTracks} progress={progress} />}
+            />
+            <Route
+              path="/practice"
+              element={<PracticePage tracks={publishedTracks} progress={progress} />}
+            />
+            <Route
+              path="/projects"
+              element={<ProjectsPage tracks={publishedTracks} />}
+            />
+            <Route
+              path="/community"
+              element={<CommunityPage tracks={publishedTracks} />}
+            />
+            <Route
+              path="/verify"
+              element={<VerifyCertificatePage currentProgress={progress} />}
+            />
+            <Route
+              path="/verify/:certId"
+              element={<VerifyCertificatePage currentProgress={progress} />}
+            />
+            <Route
+              path="/dashboard"
+              element={
+                <DashboardPage
+                  tracks={publishedTracks}
+                  progress={progress}
+                  onIssueCertificate={issueCertificate}
+                  onResetProgress={resetProgress}
+                />
+              }
+            />
+            <Route path="/leaderboard" element={<LeaderboardPage progress={progress} />} />
+            <Route
+              path="/u/:username"
+              element={<PublicProfilePage tracks={publishedTracks} currentProgress={progress} />}
+            />
+            <Route
+              path="/admin"
+              element={
+                <AdminGate
+                  allTracksIncludingDrafts={allTracksIncludingDrafts}
+                  onUpdateAdminState={updateAdminState}
+                  onResetAdmin={resetAdmin}
+                  onBack={() => navigate('/')}
+                  onPreviewLesson={openLesson}
+                />
+              }
+            />
+            <Route
+              path="/about"
+              element={<AboutPage trackCount={totals.totalTracks} topicCount={totals.totalTopics} />}
+            />
+            <Route path="/faq" element={<FaqPage />} />
+            <Route path="/help" element={<HelpPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/404" element={<NotFoundPage tracks={publishedTracks} />} />
+            <Route path="*" element={<NotFoundPage tracks={publishedTracks} />} />
+          </Routes>
         </Suspense>
       </main>
 
-      <footer className="border-t border-slate-200/80 bg-white/80 py-5 text-xs text-slate-500">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
-          <div>
-            <span className="font-bold text-slate-700">CodePulse</span> &mdash; Developer
-            Education &amp; Practice Platform ({publishedTracks.length} Tracks)
-          </div>
-          {progress.totalReps > 0 && (
-            <button
-              type="button"
-              onClick={resetProgress}
-              className="text-xs font-medium text-slate-400 underline-offset-2 hover:text-rose-500 hover:underline cursor-pointer"
-            >
-              Reset Local Progress
-            </button>
-          )}
-        </div>
-      </footer>
+      <Footer trackCount={publishedTracks.length} />
+      <MobileBottomNav />
     </div>
   );
 }

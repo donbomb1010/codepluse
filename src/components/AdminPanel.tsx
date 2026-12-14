@@ -13,8 +13,10 @@ import {
   RotateCcw,
   Save,
   Trash2,
-  Upload
+  Upload,
+  Users
 } from 'lucide-react';
+import { getAllLocalLeaderboardProfiles } from '../services/cloudSyncService';
 import {
   auditCurriculum,
   computeCoverageSummary,
@@ -38,7 +40,7 @@ interface AdminPanelProps {
   onPreviewLesson: (trackId: string, lessonId: string) => void;
 }
 
-type AdminTab = 'audit' | 'manage' | 'import';
+type AdminTab = 'audit' | 'manage' | 'import' | 'users';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   allTracksIncludingDrafts,
@@ -48,6 +50,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onPreviewLesson
 }) => {
   const [tab, setTab] = useState<AdminTab>('audit');
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [auditPage, setAuditPage] = useState(1);
   const PAGE_SIZE = 15;
   const [selectedTrackId, setSelectedTrackId] = useState<string>(
@@ -419,10 +422,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => {
-              onResetAdmin();
-              showToast('Reset admin overrides to built-in curriculum.');
-            }}
+            onClick={() => setConfirmResetOpen(true)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -430,6 +430,46 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </button>
         </div>
       </div>
+
+      {confirmResetOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm reset overrides"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <h2 className="text-base font-extrabold text-slate-900">
+              Reset Curriculum Overrides?
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-slate-600">
+              This will permanently remove all custom tracks, added modules, unpublished flags, and
+              edited lessons stored in Admin Studio, reverting to the built-in 68-track curriculum.
+              Export a JSON backup first if you want to keep your edits.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmResetOpen(false)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onResetAdmin();
+                  setConfirmResetOpen(false);
+                  showToast('Reset admin overrides to built-in curriculum.');
+                }}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer"
+              >
+                Confirm Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
@@ -443,7 +483,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         {[
           { id: 'audit' as const, label: `Coverage Audit (${auditRows.length} Tracks)` },
           { id: 'manage' as const, label: 'Edit Courses, Topics & Quizzes' },
-          { id: 'import' as const, label: 'Bulk JSON Import & Validation' }
+          { id: 'import' as const, label: 'Bulk JSON Import & Validation' },
+          { id: 'users' as const, label: 'Learners Overview' }
         ].map((item) => (
           <button
             key={item.id}
@@ -947,6 +988,56 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <Upload className="h-4 w-4" />
             Validate &amp; Import Curriculum
           </button>
+        </div>
+      )}
+
+      {/* TAB 4: LEARNERS OVERVIEW */}
+      {tab === 'users' && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+            <Users className="h-5 w-5 text-sky-600" />
+            Registered Local Learner Profiles
+          </div>
+          <p className="text-xs text-slate-600">
+            Displays learner accounts stored on this browser session (connect Supabase for multi-user
+            cloud roster management).
+          </p>
+          {(() => {
+            const profiles = getAllLocalLeaderboardProfiles();
+            if (profiles.length === 0) {
+              return (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                  No registered learner accounts found in this browser yet.
+                </div>
+              );
+            }
+            return (
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                      <th className="px-4 py-2.5 font-bold">Display Name</th>
+                      <th className="px-4 py-2.5 font-bold">Handle</th>
+                      <th className="px-4 py-2.5 font-bold">XP</th>
+                      <th className="px-4 py-2.5 font-bold">Streak</th>
+                      <th className="px-4 py-2.5 font-bold">Completed Topics</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {profiles.map((p) => (
+                      <tr key={p.username}>
+                        <td className="px-4 py-2.5 font-bold text-slate-900">{p.displayName}</td>
+                        <td className="px-4 py-2.5 font-mono text-slate-600">@{p.username}</td>
+                        <td className="px-4 py-2.5 font-semibold text-sky-700">{p.xp}</td>
+                        <td className="px-4 py-2.5">{p.streakDays}d</td>
+                        <td className="px-4 py-2.5">{p.completedCount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
         </div>
       )}
     </div>
